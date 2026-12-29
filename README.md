@@ -119,3 +119,7 @@ Most languages are one entry in `langs.blood`: extensions, comment and string st
 ## Tests
 
 `blood test --all-reaching`. The scripts in `check/` list definitions with Python's `ast`, the TypeScript compiler and tree-sitter, to compare with `--tags`.
+
+## Licence
+
+[MIT](LICENSE)
