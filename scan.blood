@@ -1,0 +1,451 @@
+/// Finds definitions and the identifiers a file mentions.
+namespace blood_map
+
+/// `depth` is 0 for a top-level definition and counts enclosing classes or namespaces otherwise.
+pub struct Def {
+    pub name: str
+    pub key: u64
+    pub line: u64
+    pub depth: u64
+    pub hidden: bool
+    pub sig: str
+}
+
+pub struct Source {
+    pub path: str
+    pub lang: Lang
+    pub defs: Vec<Def>
+    /// Hashes of the distinct identifiers in the file, sorted.
+    pub refs: Vec<u64>
+    /// Hashes of the names and module path parts in its import statements, sorted.
+    pub imports: Vec<u64>
+    /// Hash of the name other files import it by.
+    pub stem: u64
+}
+
+/// The name a file is imported by: its base name, or its folder for `__init__.py` and `index.ts`.
+pub fn stem_of(path: str) -> str {
+    let parts = path.split("/")
+    let base = parts[parts.len() - 1].split(".")[0].clone()
+    if (base == "__init__" || base == "index") && parts.len() > 1 { return parts[parts.len() - 2].clone() }
+    base
+}
+
+/// Sorts `v` and drops repeats.
+priv fn distinct(mut v: Vec<u64>) {
+    v.sort()
+    let keep: u64 = 0
+    for i in 0..v.len() {
+        if i == 0 || v[i] != v[keep - 1] {
+            v[keep] = v[i]
+            keep += 1
+        }
+    }
+    v.truncate(keep)
+}
+
+/// Adds the parts of a quoted module path such as `"../core/util.js"`.
+priv fn add_path(s: [u8], t: Tok, mut out: Vec<u64>) {
+    let from = t.start + 1
+    let i = from
+    while i < t.end {
+        let c = s[i]
+        if c == '/' || c == '"' || c == '\'' || c == '.' {
+            if i > from { out.push(name_key(s[from..i], .Script)) }
+            from = i + 1
+        }
+        i += 1
+    }
+}
+
+priv fn import_words(s: [u8], toks: Vec<Tok>, lang: Lang) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let i: u64 = 0
+    while i < toks.len() {
+        let t = toks[i]
+        if lang is .Python {
+            if t.first && (word_is(s, t, "from") || word_is(s, t, "import")) {
+                i += 1
+                while i < toks.len() && !toks[i].first {
+                    if is_punct(toks, i, '(') {
+                        let end = skip_group(toks, i)
+                        while i < end { if is_ident(toks, i) { out.push(name_key(s[toks[i].start..toks[i].end], lang)) }; i += 1 }
+                        continue
+                    }
+                    if is_ident(toks, i) { out.push(name_key(s[toks[i].start..toks[i].end], lang)) }
+                    i += 1
+                }
+                continue
+            }
+        } else {
+            if t.first && word_is(s, t, "import") {
+                let k = i + 1
+                while k < toks.len() && !(toks[k].kind is .Text) && !is_punct(toks, k, ';') && !is_punct(toks, k, '(') {
+                    if is_ident(toks, k) { out.push(name_key(s[toks[k].start..toks[k].end], lang)) }
+                    k += 1
+                }
+            }
+            if t.kind is .Text && i > 0 && (t.byte == '"' || t.byte == '\'') {
+                let call = is_punct(toks, i - 1, '(') && i > 1 && (word_is(s, toks[i - 2], "require") || word_is(s, toks[i - 2], "import"))
+                if call || word_is(s, toks[i - 1], "from") { add_path(s, t, mut out) }
+            }
+        }
+        i += 1
+    }
+    distinct(mut out)
+    out
+}
+
+/// FNV-1a, seeded by language so a Python name never matches a TypeScript one.
+@overflow(wrap)
+pub fn name_key(s: [u8], lang: Lang) -> u64 {
+    let h: u64 = if lang is .Python { 14695981039346656037 } else { 9650029242287828579 }
+    for c in s { h = (h ^ c.to_u64()) * 1099511628211 }
+    h
+}
+
+pub fn scan(path: str, src: [u8], lang: Lang) -> Source {
+    let toks = tokenize(src, lang)
+    let refs: Vec<u64> = Vec.with_capacity(toks.len() / 2)
+    for t in toks {
+        if t.kind is .Ident && t.end - t.start > 2 { refs.push(name_key(src[t.start..t.end], lang)) }
+    }
+    distinct(mut refs)
+    let defs = match lang {
+        .Python => python_defs(src, toks),
+        .Script => script_defs(src, toks),
+    }
+    Source { path: path.clone(), lang, defs, refs, imports: import_words(src, toks, lang), stem: name_key(stem_of(path), lang) }
+}
+
+priv fn text(s: [u8], t: Tok) -> str { std.bytes.to_str(s[t.start..t.end]) ?? "?" }
+
+priv fn is_punct(toks: Vec<Tok>, i: u64, c: u8) -> bool {
+    i < toks.len() && toks[i].kind is .Punct && toks[i].byte == c
+}
+
+priv fn is_ident(toks: Vec<Tok>, i: u64) -> bool { i < toks.len() && toks[i].kind is .Ident }
+
+priv fn is_word_at(s: [u8], toks: Vec<Tok>, i: u64, w: str) -> bool {
+    i < toks.len() && word_is(s, toks[i], w)
+}
+
+/// The index after the bracket that closes the one at `i`.
+priv fn skip_group(toks: Vec<Tok>, i: u64) -> u64 {
+    let depth: u64 = 0
+    let j = i
+    while j < toks.len() {
+        if toks[j].kind is .Punct {
+            let c = toks[j].byte
+            if c == '(' || c == '[' || c == '{' { depth += 1 }
+            if c == ')' || c == ']' || c == '}' {
+                if depth <= 1 { return j + 1 }
+                depth -= 1
+            }
+        }
+        j += 1
+    }
+    j
+}
+
+const SIG_MAX: u64 = 180
+
+/// Tokens `from..to` on one line, without comments or a trailing comma.
+priv fn signature(s: [u8], toks: Vec<Tok>, from: u64, to: u64) -> str {
+    let out = std.bytes.Bytes.with_capacity(96)
+    let end = if to > toks.len() { toks.len() } else { to }
+    for i in from..end {
+        let t = toks[i]
+        let closes = i + 1 < end && toks[i + 1].kind is .Punct
+            && (toks[i + 1].byte == ')' || toks[i + 1].byte == ']')
+        if t.kind is .Punct && t.byte == ',' && closes { continue }
+        if i > from && t.start > toks[i - 1].end {
+            let p = toks[i - 1]
+            let tight = t.first && ((p.kind is .Punct && (p.byte == '(' || p.byte == '['))
+                || (t.kind is .Punct && (t.byte == ')' || t.byte == ']')))
+            if !tight { out.push_byte(' ') }
+        }
+        if t.kind is .Text && t.end - t.start > 24 { out.push_str("...") } else { out.push_bytes(s[t.start..t.end]) }
+        if out.len() > SIG_MAX { break }
+    }
+    let full = out.to_str() ?? "?"
+    if full.len() <= SIG_MAX { return full }
+    let cut = full.floor_char_boundary(SIG_MAX)
+    "${full[0..cut]}..."
+}
+
+@derive(Copy)
+priv struct PyScope { col: u64, class: bool }
+
+priv fn python_defs(s: [u8], toks: Vec<Tok>) -> Vec<Def> {
+    let defs: Vec<Def> = []
+    let scopes: Vec<PyScope> = []
+    let i: u64 = 0
+    let depth: u64 = 0
+    while i < toks.len() {
+        let t = toks[i]
+        let starts = t.first && depth == 0 && !(i > 0 && is_punct(toks, i - 1, '\\'))
+        if starts {
+            while scopes.len() > 0 && scopes[scopes.len() - 1].col >= t.col {
+                scopes.truncate(scopes.len() - 1)
+            }
+            let k = if word_is(s, t, "async") { i + 1 } else { i }
+            let class = is_word_at(s, toks, k, "class")
+            if (class || is_word_at(s, toks, k, "def")) && is_ident(toks, k + 1) {
+                let end = k + 2
+                while end < toks.len() && !is_punct(toks, end, ':') {
+                    end = if is_punct(toks, end, '(') || is_punct(toks, end, '[') { skip_group(toks, end) } else { end + 1 }
+                }
+                let local = false
+                for sc in scopes { if !sc.class { local = true } }
+                if !local {
+                    let name = text(s, toks[k + 1])
+                    let hidden = name.starts_with("_") && !name.ends_with("__")
+                    defs.push(Def {
+                        key: name_key(s[toks[k + 1].start..toks[k + 1].end], .Python),
+                        name, line: t.line, depth: scopes.len(), hidden, sig: signature(s, toks, i, end),
+                    })
+                }
+                scopes.push(PyScope { col: t.col, class })
+                i = end
+                continue
+            }
+        }
+        if t.kind is .Punct {
+            if t.byte == '(' || t.byte == '[' || t.byte == '{' { depth += 1 }
+            if (t.byte == ')' || t.byte == ']' || t.byte == '}') && depth > 0 { depth -= 1 }
+        }
+        i += 1
+    }
+    defs
+}
+
+@derive(Copy, Eq)
+priv enum Scope { Module, Class, Other }
+
+/// Whether the expression or type continues past `toks[i]`, so the next line is not a new one.
+priv fn continues(toks: Vec<Tok>, i: u64) -> bool {
+    let t = toks[i]
+    if !(t.kind is .Punct) { return false }
+    match t.byte {
+        '=' | '?' | ':' | '&' | '|' | '+' | '-' | ',' | '.' | '<' | '(' | '[' => true,
+        '>' => i > 0 && is_punct(toks, i - 1, '='),
+        _ => false,
+    }
+}
+
+/// From inside a signature, the index of its body `{`, or of the token after a bodiless one.
+priv fn signature_end(s: [u8], toks: Vec<Tok>, from: u64) -> u64 {
+    let j = from
+    while j < toks.len() {
+        let t = toks[j]
+        if t.kind is .Punct {
+            match t.byte {
+                '(' | '[' => { j = skip_group(toks, j); continue }
+                '{' => {
+                    let literal = continues(toks, j - 1) || one_of(s, toks[j - 1], ["is", "extends", "keyof"])
+                    if !literal { return j }
+                    j = skip_group(toks, j)
+                    continue
+                }
+                ';' | '}' | ')' => return j,
+                _ => {}
+            }
+        }
+        if t.first && j > from && t.kind is .Ident && !continues(toks, j - 1) {
+            let more = one_of(s, t, ["extends", "implements"]) || one_of(s, toks[j - 1], ["extends", "implements"])
+            if !more { return j }
+        }
+        j += 1
+    }
+    j
+}
+
+/// The index just past `=>` when an arrow function starts at `i`, else `i`.
+priv fn arrow_end(s: [u8], toks: Vec<Tok>, i: u64) -> u64 {
+    let j = if is_word_at(s, toks, i, "async") { i + 1 } else { i }
+    if is_punct(toks, j, '<') {
+        let angle: u64 = 0
+        while j < toks.len() {
+            if is_punct(toks, j, '<') { angle += 1 }
+            if is_punct(toks, j, '>') && !is_punct(toks, j - 1, '=') { angle -= 1 }
+            if is_punct(toks, j, '(') || is_punct(toks, j, '{') || is_punct(toks, j, '[') {
+                j = skip_group(toks, j)
+                continue
+            }
+            j += 1
+            if angle == 0 { break }
+        }
+    }
+    if is_ident(toks, j) && is_punct(toks, j + 1, '=') && is_punct(toks, j + 2, '>') { return j + 3 }
+    if !is_punct(toks, j, '(') { return i }
+    j = skip_group(toks, j)
+    if is_punct(toks, j, '=') && is_punct(toks, j + 1, '>') { return j + 2 }
+    if !is_punct(toks, j, ':') { return i }
+    // A return type, up to the `=>` that is followed by the body.
+    let angle: u64 = 0
+    while j < toks.len() {
+        if is_punct(toks, j, '<') { angle += 1 }
+        if is_punct(toks, j, '>') && angle > 0 && !is_punct(toks, j - 1, '=') { angle -= 1 }
+        if is_punct(toks, j, ';') || (angle == 0 && is_punct(toks, j, ',')) || is_punct(toks, j, ')') { return i }
+        if angle == 0 && is_punct(toks, j, '=') && is_punct(toks, j + 1, '>') { return j + 2 }
+        j = if is_punct(toks, j, '(') || is_punct(toks, j, '{') || is_punct(toks, j, '[') { skip_group(toks, j) } else { j + 1 }
+    }
+    i
+}
+
+/// The `=` that starts an initializer after a name, skipping its type. `None` when there is none.
+priv fn initializer(s: [u8], toks: Vec<Tok>, from: u64) -> Option<u64> {
+    let j = from
+    while j < toks.len() {
+        if is_punct(toks, j, '=') && !is_punct(toks, j + 1, '>') { return .Some(j) }
+        if is_punct(toks, j, ';') || is_punct(toks, j, ',') || is_punct(toks, j, '}') { return .None }
+        if j > from && toks[j].first && !continues(toks, j - 1) && toks[j].kind is .Ident { return .None }
+        j = if is_punct(toks, j, '(') || is_punct(toks, j, '{') || is_punct(toks, j, '[') { skip_group(toks, j) } else { j + 1 }
+    }
+    .None
+}
+
+priv fn one_of(s: [u8], t: Tok, words: [str]) -> bool {
+    for w in words { if word_is(s, t, w) { return true } }
+    false
+}
+
+priv struct Found { def: Def, next: u64, body: Option<Scope> }
+
+priv fn found(s: [u8], toks: Vec<Tok>, from: u64, name: u64, end: u64, next: u64, depth: u64, hidden: bool, body: Option<Scope>) -> Found {
+    let t = toks[name]
+    Found {
+        def: Def {
+            name: text(s, t), key: name_key(s[t.start..t.end], .Script), line: t.line, depth, hidden,
+            sig: signature(s, toks, from, end),
+        },
+        next, body,
+    }
+}
+
+/// A module-level declaration whose first token is `i`.
+priv fn declaration(s: [u8], toks: Vec<Tok>, i: u64, depth: u64) -> Option<Found> {
+    let k = i
+    let exported = false
+    while is_ident(toks, k) && one_of(s, toks[k], ["export", "default", "declare", "abstract", "async"]) {
+        if word_is(s, toks[k], "export") { exported = true }
+        k += 1
+    }
+    if !is_ident(toks, k) { return .None }
+    // `declare module "x" { .. }` and `declare global { .. }` name no definition but hold some.
+    if word_is(s, toks[k], "global") && is_punct(toks, k + 1, '{') {
+        return .Some(found(s, toks, k, k, k + 1, k + 1, depth, true, .Some(.Module)))
+    }
+    if word_is(s, toks[k], "module") && k + 2 < toks.len() && toks[k + 1].kind is .Text && is_punct(toks, k + 2, '{') {
+        return .Some(found(s, toks, k, k, k + 2, k + 2, depth, true, .Some(.Module)))
+    }
+    // Skip `export default` and friends in the printed signature.
+    let from = k
+    let t = toks[k]
+    if word_is(s, t, "function") {
+        let name = if is_punct(toks, k + 1, '*') { k + 2 } else { k + 1 }
+        if !is_ident(toks, name) { return .None }
+        let end = signature_end(s, toks, name + 1)
+        return .Some(found(s, toks, from, name, end, end, depth, false, .Some(.Other)))
+    }
+    if one_of(s, t, ["class", "interface", "enum", "namespace", "module"]) {
+        if !is_ident(toks, k + 1) { return .None }
+        let end = signature_end(s, toks, k + 2)
+        if !is_punct(toks, end, '{') { return .None }
+        let body: Scope = if word_is(s, t, "class") { .Class } else if one_of(s, t, ["namespace", "module"]) { .Module } else { .Other }
+        return .Some(found(s, toks, from, k + 1, end, end, depth, false, .Some(body)))
+    }
+    if word_is(s, t, "type") && is_ident(toks, k + 1) && (is_punct(toks, k + 2, '=') || is_punct(toks, k + 2, '<')) {
+        return .Some(found(s, toks, from, k + 1, k + 2, k + 2, depth, false, .None))
+    }
+    if one_of(s, t, ["const", "let", "var"]) && is_ident(toks, k + 1) {
+        if word_is(s, toks[k + 1], "enum") && is_ident(toks, k + 2) {
+            return .Some(found(s, toks, from, k + 2, k + 3, k + 3, depth, false, .None))
+        }
+        if initializer(s, toks, k + 2) is .Some(eq) {
+            let end = arrow_end(s, toks, eq + 1)
+            if end > eq + 1 { return .Some(found(s, toks, from, k + 1, end - 2, end, depth, false, .None)) }
+            if is_word_at(s, toks, eq + 1, "function") || is_word_at(s, toks, eq + 1, "async") {
+                return .Some(found(s, toks, from, k + 1, eq, eq, depth, false, .None))
+            }
+        }
+        if exported { return .Some(found(s, toks, from, k + 1, k + 2, k + 2, depth, false, .None)) }
+    }
+    .None
+}
+
+/// A class method, or a property that holds an arrow function, whose first token is `i`.
+priv fn member(s: [u8], toks: Vec<Tok>, i: u64, depth: u64) -> Option<Found> {
+    let k = i
+    let hidden = false
+    let from = i
+    loop {
+        if is_punct(toks, k, '@') {
+            k += 2
+            while is_punct(toks, k, '.') { k += 2 }
+            if is_punct(toks, k, '(') { k = skip_group(toks, k) }
+            from = k
+            continue
+        }
+        if is_punct(toks, k, '*') { k += 1; continue }
+        let modifier = is_ident(toks, k) && (is_ident(toks, k + 1) || is_punct(toks, k + 1, '#') || is_punct(toks, k + 1, '*') || is_punct(toks, k + 1, '['))
+            && one_of(s, toks[k], ["public", "private", "protected", "static", "readonly", "async", "get", "set", "override", "abstract", "declare", "accessor"])
+        if !modifier { break }
+        if word_is(s, toks[k], "private") { hidden = true }
+        if word_is(s, toks[k], "public") && k == from { from = k + 1 }
+        k += 1
+    }
+    if is_punct(toks, k, '#') { hidden = true; k += 1 }
+    if !is_ident(toks, k) { return .None }
+    let after = if is_punct(toks, k + 1, '?') || is_punct(toks, k + 1, '!') { k + 2 } else { k + 1 }
+    if is_punct(toks, after, '(') || is_punct(toks, after, '<') {
+        let end = signature_end(s, toks, after)
+        return .Some(found(s, toks, from, k, end, end, depth, hidden, .Some(.Other)))
+    }
+    if is_punct(toks, after, '=') || is_punct(toks, after, ':') {
+        if initializer(s, toks, after) is .Some(eq) {
+            let end = arrow_end(s, toks, eq + 1)
+            if end > eq + 1 { return .Some(found(s, toks, from, k, end - 2, end, depth, hidden, .None)) }
+        }
+    }
+    .None
+}
+
+priv fn script_defs(s: [u8], toks: Vec<Tok>) -> Vec<Def> {
+    let defs: Vec<Def> = []
+    let scopes: Vec<Scope> = []
+    let named: u64 = 0
+    let i: u64 = 0
+    let body: Option<Scope> = .None
+    while i < toks.len() {
+        let t = toks[i]
+        let scope: Scope = if scopes.len() == 0 { .Module } else { scopes[scopes.len() - 1] }
+        let fresh = i == 0 || (t.first && !continues(toks, i - 1)) || is_punct(toks, i - 1, ';')
+            || is_punct(toks, i - 1, '}') || is_punct(toks, i - 1, '{')
+        if body is .None && fresh && !(scope is .Other) {
+            let hit = if scope is .Class { member(s, toks, i, named) } else { declaration(s, toks, i, named) }
+            if hit is .Some(f) {
+                let next = f.next
+                if is_punct(toks, next, '{') { body = f.body }
+                // A hidden module-level entry is only a container, not a definition.
+                if scope is .Class || !f.def.hidden { defs.push(f.def.clone()) }
+                if next > i { i = next; continue }
+            }
+        }
+        if t.kind is .Punct {
+            if t.byte == '{' || t.byte == '(' || t.byte == '[' {
+                let kind = body ?? Scope.Other
+                scopes.push(kind)
+                if !(kind is .Other) { named += 1 }
+                body = .None
+            }
+            if (t.byte == '}' || t.byte == ')' || t.byte == ']') && scopes.len() > 0 {
+                if !(scopes[scopes.len() - 1] is .Other) { named -= 1 }
+                scopes.truncate(scopes.len() - 1)
+            }
+        }
+        i += 1
+    }
+    defs
+}

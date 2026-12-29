@@ -1,0 +1,81 @@
+namespace blood_map
+
+priv fn outline(src: str, lang: Lang) -> str {
+    let out = ""
+    let f = scan("a", src, lang)
+    for d in f.defs {
+        if d.hidden { continue }
+        for _ in 0..d.depth { out.push("  ") }
+        out.push("${d.line} ${d.sig}\n")
+    }
+    out
+}
+
+test "Python: classes, methods, long signatures; no nested or quoted ones" {
+    let src = """
+@wraps(f)
+async def load(
+    path: str,
+    limit: int = 3,  # a comment
+) -> dict[str, int]:
+    def inner(): pass
+    return {}
+
+class Store(Base):
+    '''
+def fake(): pass
+    '''
+    if DEBUG:
+        def get(self): return "def no():"
+    def _secret(self): pass
+"""
+    assert outline(src, .Python) == "2 async def load(path: str, limit: int = 3) -> dict[str, int]\n9 class Store(Base)\n  14 def get(self)\n"
+}
+
+test "TypeScript: functions, classes, arrows, types and modules" {
+    let src = """
+export default async function run(a: { x: number }, b = `}$${ {a: 1}.a }`): Promise<{ ok: boolean }> {
+  const inner = () => 1
+}
+export class Box<T extends { id: string } = { id: string }> extends Base {
+  private hide(): void {}
+  readonly count = 1
+  get size(): number { return s.replace(/>/g, "'") }
+  static make = <T,>(x: T): Map<string, T> => { return x }
+}
+type Id = string | number
+export const LIMIT = 5
+const quiet = 5
+declare module "m" { interface Inner { a: string } }
+"""
+    assert outline(src, .Script) == "1 function run(a: { x: number }, b = `}$${ {a: 1}.a }`): Promise<{ ok: boolean }>\n4 class Box<T extends { id: string } = { id: string }> extends Base\n  7 get size(): number\n  8 static make = <T,>(x: T): Map<string, T>\n10 type Id\n11 const LIMIT\n  13 interface Inner\n"
+}
+
+test "a file uses another only when it imports the name or its module" {
+    let files: Vec<Source> = [
+        scan("pkg/db.py", "def connect(): pass\n", .Python),
+        scan("pkg/web.py", "from .db import connect\nconnect()\n", .Python),
+        scan("pkg/other.py", "connect = 1\n", .Python),
+    ]
+    let g = link(files)
+    assert g.users[0] == 1
+    assert g.uses[1].len() == 1 && g.uses[1][0].to == 0
+    assert g.uses[2].len() == 0
+    assert g.rank[0] > g.rank[1]
+    assert render(files, g, 0) == "# 1 of 3 source files, most used first. Numbers are lines.\npkg/db.py (used by 1)\n  1: def connect()\n"
+}
+
+test "module names" {
+    assert stem_of("src/flask/__init__.py") == "flask"
+    assert stem_of("core/util.test.ts") == "util"
+    assert stem_of("index.ts") == "index"
+}
+
+test "any input ends without a trap" (seed: u64, mut random: std.Tape) {
+    let parts = ["class A", "{", "}", "(", ")", "`", "$${", "'", "\"", "/", "/*", "=>", "=", "<", ">", "\n", "def f", "async", ":", ",", "export const x", "\\", "@", "#", "import", "from", ";", "é"]
+    let src = ""
+    for _ in 0..random.pick(40) { src.push(parts[random.pick(parts.len())]); src.push(" ") }
+    let a = scan("a.ts", src, .Script)
+    let b = scan("a.py", src, .Python)
+    assert a.defs.len() + b.defs.len() <= src.len()
+}

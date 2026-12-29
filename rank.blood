@@ -1,0 +1,100 @@
+/// Links files by the names they share and ranks them with PageRank.
+namespace blood_map
+
+@derive(Copy)
+pub struct Link { pub to: u64, pub weight: f64 }
+
+pub struct Graph {
+    /// For each file, the files whose definitions it mentions, strongest first.
+    pub uses: Vec<Vec<Link>>
+    /// For each file, how many files mention its definitions.
+    pub users: Vec<u64>
+    pub rank: Vec<f64>
+    /// For each definition key, how many files mention it.
+    pub mentions: Map<u64, u64>
+}
+
+/// An imported name defined in more files than this says nothing about which one is meant.
+const MAX_HOMES: u64 = 4
+
+priv fn holds(sorted: Vec<u64>, x: u64) -> bool {
+    let lo: u64 = 0
+    let hi = sorted.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if sorted[mid] == x { return true }
+        if sorted[mid] < x { lo = mid + 1 } else { hi = mid }
+    }
+    false
+}
+
+/// A file uses a definition when it mentions the name and also imports that name or its module.
+pub fn link(files: Vec<Source>) -> Graph {
+    let homes: Map<u64, Vec<u64>> = Map.new()
+    for i in 0..files.len() {
+        for d in files[i].defs {
+            if d.depth > 0 || d.name.len() < 3 { continue }
+            if homes.get_cloned(d.key) is .Some(at) {
+                if !at.contains(i) {
+                    at.push(i)
+                    homes.insert(d.key, move at)
+                }
+            } else {
+                homes.insert(d.key, [i])
+            }
+        }
+    }
+    let mentions: Map<u64, u64> = Map.new()
+    let uses: Vec<Vec<Link>> = []
+    let users: Vec<u64> = Vec.filled(files.len(), 0)
+    let sum: Vec<f64> = Vec.filled(files.len(), 0.0)
+    for i in 0..files.len() {
+        let touched: Vec<u64> = []
+        for key in files[i].refs {
+            if homes.get_view(key) is .Some(at) {
+                if at.contains(i) { continue }
+                let near: Vec<u64> = []
+                for to in at { if holds(files[i].imports, files[to].stem) { near.push(to) } }
+                if near.len() == 0 {
+                    if at.len() > MAX_HOMES || !holds(files[i].imports, key) { continue }
+                    for to in at { near.push(to) }
+                }
+                mentions.insert(key, (mentions.get_cloned(key) ?? 0) + 1)
+                for to in near {
+                    if sum[to] == 0.0 { touched.push(to) }
+                    sum[to] = sum[to] + 1.0 / near.len().to_f64()
+                }
+            }
+        }
+        let out: Vec<Link> = []
+        for to in touched {
+            out.push(Link { to, weight: sum[to] })
+            sum[to] = 0.0
+            users[to] = users[to] + 1
+        }
+        out.sort_by { a, b => if a.weight > b.weight { .Less } else if a.weight < b.weight { .Greater } else { std.Ord.cmp(a.to, b.to) } }
+        uses.push(move out)
+    }
+    let rank = page_rank(uses)
+    Graph { uses, users, rank, mentions }
+}
+
+priv fn page_rank(uses: Vec<Vec<Link>>) -> Vec<f64> {
+    let n = uses.len()
+    if n == 0 { return [] }
+    let base = 1.0 / n.to_f64()
+    let rank: Vec<f64> = Vec.filled(n, base)
+    for _ in 0..20u64 {
+        let next: Vec<f64> = Vec.filled(n, 0.0)
+        let loose = 0.0
+        for i in 0..n {
+            let total = 0.0
+            for l in uses[i] { total = total + l.weight }
+            if total == 0.0 { loose = loose + rank[i]; continue }
+            for l in uses[i] { next[l.to] = next[l.to] + rank[i] * l.weight / total }
+        }
+        for i in 0..n { next[i] = 0.15 * base + 0.85 * (next[i] + loose * base) }
+        rank = move next
+    }
+    rank
+}

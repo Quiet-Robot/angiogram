@@ -1,0 +1,138 @@
+/// `blood-map [PATH]`: a compact outline of a Python or TypeScript codebase for an AI coding agent.
+namespace blood_map
+
+@derive(cli.Command)
+priv struct Cli {
+    @cli.Command(short: "t", default: "4000", value_name: "N", help: "Stop near N tokens, counted as bytes / 4 (0 = no limit)")
+    tokens: u64,
+    @cli.Command(short: "j", default: "0", value_name: "N", help: "Workers (0 = one per CPU)")
+    jobs: u64,
+    @cli.Command(help: "Print every definition as path:line:name, unranked")
+    tags: bool,
+    @cli.Command(positional: true, default: ".", value_name: "PATH", help: "Folder to map")
+    path: str,
+}
+
+const MAX_FILE: u64 = 1_000_000
+const MAX_DEFS: u64 = 15
+const MAX_USES: u64 = 5
+
+@derive(Copy)
+priv struct Pick { at: u64, score: f64 }
+
+priv fn by_score(a: Pick, b: Pick) -> Ordering {
+    if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { std.Ord.cmp(a.at, b.at) }
+}
+
+/// One file's part of the map: who uses it, what it uses, and its most used definitions.
+priv fn block(files: Vec<Source>, g: Graph, i: u64) -> str {
+    let f = files[i]
+    let out = "${f.path}"
+    if g.users[i] > 0 { out.push(" (used by ${g.users[i]})") }
+    out.push("\n")
+    if g.uses[i].len() > 0 {
+        out.push("  uses:")
+        for k in 0..std.num.min(g.uses[i].len(), MAX_USES) {
+            out.push(if k == 0 { " " } else { ", " })
+            out.push(files[g.uses[i][k].to].path)
+        }
+        if g.uses[i].len() > MAX_USES { out.push(", +${g.uses[i].len() - MAX_USES} more") }
+        out.push("\n")
+    }
+    let picks: Vec<Pick> = []
+    for k in 0..f.defs.len() {
+        let d = f.defs[k]
+        if d.hidden { continue }
+        let uses = if d.depth == 0 { (g.mentions.get_cloned(d.key) ?? 0) + 1 } else { 0 }
+        picks.push(Pick { at: k, score: uses.to_f64() })
+    }
+    picks.sort_by(by_score)
+    let left = if picks.len() > MAX_DEFS { picks.len() - MAX_DEFS } else { 0 }
+    picks.truncate(MAX_DEFS)
+    picks.sort_by { a, b => std.Ord.cmp(a.at, b.at) }
+    for p in picks {
+        let d = f.defs[p.at]
+        out.push("  ${d.line}: ")
+        for _ in 0..d.depth { out.push("  ") }
+        out.push(d.sig)
+        out.push("\n")
+    }
+    if left > 0 { out.push("  +$left more\n") }
+    out
+}
+
+/// The map, best-ranked files first, cut near `tokens`.
+pub fn render(files: Vec<Source>, g: Graph, tokens: u64) -> str {
+    let order: Vec<Pick> = []
+    for i in 0..files.len() {
+        if files[i].defs.len() > 0 { order.push(Pick { at: i, score: g.rank[i] }) }
+    }
+    order.sort_by(by_score)
+    let out = std.bytes.Bytes.new()
+    let shown: u64 = 0
+    for p in order {
+        let part = block(files, g, p.at)
+        if tokens > 0 && shown > 0 && (out.len() + part.len()) / 4 > tokens { break }
+        out.push_str(part)
+        shown += 1
+    }
+    let head = "# $shown of ${files.len()} source files, most used first. Numbers are lines.\n"
+    "$head${out.to_str() ?? ""}"
+}
+
+priv fn load(path: str, rel: str, lang: Lang) -> Option<Source> needs { std.sys.Fs } {
+    let src = std.sys.Fs.read(path) ?? return .None
+    if src.len() > MAX_FILE { return .None }
+    .Some(scan(rel, src.view_of(), lang))
+}
+
+priv struct Job { path: str, rel: str, lang: Lang }
+
+priv fn find_jobs(root: str) -> Vec<Job> needs { std.sys.Fs } {
+    let w = walk.Walk.new(walk.Options.from_strs([root.clone()]))
+    let jobs: Vec<Job> = []
+    while w.next() is .Some(e) {
+        if !(e.kind is .File) { continue }
+        let rel = e.rel.to_str() ?? continue
+        if lang_of(rel) is .Some(lang) { jobs.push(Job { path: e.path.to_str() ?? continue, rel, lang }) }
+    }
+    jobs
+}
+
+priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, std.os.Libc } fails { std.sys.IoError } {
+    let _ = std.sys.Fs.list(c.path)?
+    let jobs = find_jobs(c.path)
+    let n = std.num.clamp(if c.jobs > 0 { c.jobs } else { std.os.cpu_count() }, 1, 32)
+    let parts: Vec<Vec<Source>> = std.tasks.run_workers(n) { w =>
+        let mine: Vec<Source> = []
+        let i = w
+        while i < jobs.len() {
+            if load(jobs[i].path, jobs[i].rel, jobs[i].lang) is .Some(f) { mine.push(move f) }
+            i += n
+        }
+        mine
+    }
+    let files: Vec<Source> = []
+    for p in move parts { files.append_move(move p) }
+    files.sort_by { a, b => std.Ord.cmp(a.path, b.path) }
+    if c.tags {
+        let out = std.bytes.Bytes.new()
+        for f in files { for d in f.defs { out.push_str("${f.path}:${d.line}:${d.name}\n") } }
+        std.sys.Stdio.write_out(out.view_of())?
+        return 0
+    }
+    std.sys.Stdio.write_out(render(files, link(files), c.tokens))?
+    0
+}
+
+pub fn main() -> u8 needs { std.sys.Env } {
+    provide { std.sys.SystemFs, std.sys.SystemStdio, std.os.Libc, std.tasks.PoolTasks } {
+        try {
+            let c = cli.parse_versioned<Cli>("blood-map", "0.1.0", std.os.args())?
+            run(c)?
+        } catch {
+            std.sys.IoError { .. } => { std.sys.Stdio.eprintln("blood-map: cannot read that folder"); 1 },
+            u => cli.report(u),
+        }
+    }
+}
