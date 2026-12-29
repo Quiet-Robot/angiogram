@@ -51,6 +51,53 @@ declare module "m" { interface Inner { a: string } }
     assert outline(src, .Script) == "1 function run(a: { x: number }, b = `}$${ {a: 1}.a }`): Promise<{ ok: boolean }>\n4 class Box<T extends { id: string } = { id: string }> extends Base\n  7 get size(): number\n  8 static make = <T,>(x: T): Map<string, T>\n10 type Id\n11 const LIMIT\n  13 interface Inner\n"
 }
 
+test "keyword languages: receivers, impl blocks, modifiers, heredocs and nested functions" {
+    assert outline("package a\n\ntype (\n\tA struct{ x int }\n)\n\nfunc (r *Box[T]) Get(k string) (v interface{}, ok bool) {\n\ttype local int\n}\n", .Go)
+        == "4 type A struct\n7 func (r *Box[T]) Get(k string) (v interface{}, ok bool)\n"
+    assert outline("#[test]\npub(crate) async fn go<'a>(x: &'a str) -> u8 { 1 }\nimpl Show for Box {\n    fn show(&self) {\n        fn no() {}\n    }\n}\nconst S: &str = r#\"\nfn fake() {}\"\"#;\n", .Rust)
+        == "2 pub(crate) async fn go<'a>(x: &'a str) -> u8\n  4 fn show(&self)\n"
+    assert outline("module App\n  class Box < Base\n    def self.open(a)\n      x = <<~SQL\n    def fake\n      SQL\n    end\n    private def close = 1\n  end\nend\n", .Ruby)
+        == "1 module App\n  2 class Box < Base\n    3 def self.open(a)\n"
+    assert outline("CREATE TABLE IF NOT EXISTS shop.orders (id int);\n-- create table no\n", .Sql) == "1 CREATE TABLE IF NOT EXISTS shop.orders\n"
+    assert outline("resource \"aws_vpc\" \"main\" {\n}\n", .Terraform) == "1 resource \"aws_vpc\" \"main\"\n"
+}
+
+test "C family: macros, #else branches, constructors and namespaces" {
+    let src = """
+#include <a.h>
+namespace app {
+class API Box : public Base {
+ public:
+  Box(int a) : a_{a}, b_(2) {}
+  int get() const LOCKED(mu) { return a_; }
+};
+#ifdef FAST
+int run(int a) {
+#else
+int run(long a) {
+#endif
+  if (a) { return 1; }
+}
+int Box::size() { return 0; }
+int count = make(3);
+}
+"""
+    assert outline(src, .Cpp) == "3 class API Box : public Base\n  5 Box(int a) : a_{a}, b_(2)\n  6 int get() const LOCKED(mu)\n9 int run(int a)\n11 int run(long a)\n15 int Box::size()\n"
+    assert outline("@A(1) public class Box<T> { @B int x = f(); private Box(int a) { g(a); } abstract T using(int b) throws E; }", .Java)
+        == "1 public class Box<T>\n  1 abstract T using(int b) throws E\n"
+}
+
+test "an unknown language falls back to common keywords" {
+    assert lang_of("a/b.nim") is .Some(.Other)
+    assert lang_of("notes.md") is .None
+    assert outline("proc add*(a: int): int =\n  a\ntype of thing\n", .Other).starts_with("1 proc add*(a: int): int")
+}
+
+test "a folder without code lists its files" {
+    assert listing(["b.yml"], 100) == "# No definitions found. The folder has 1 files:\nb.yml\n"
+    assert listing([], 100) == "# No files here.\n"
+}
+
 test "a file uses another only when it imports the name or its module" {
     let files: Vec<Source> = [
         scan("pkg/db.py", "def connect(): pass\n", .Python),
@@ -62,7 +109,7 @@ test "a file uses another only when it imports the name or its module" {
     assert g.uses[1].len() == 1 && g.uses[1][0].to == 0
     assert g.uses[2].len() == 0
     assert g.rank[0] > g.rank[1]
-    assert render(files, g, 0) == "# 1 of 3 source files, most used first. Numbers are lines.\npkg/db.py (used by 1)\n  1: def connect()\n"
+    assert render(files, g, 0, false) == "# 1 of 3 source files, most used first. Numbers are lines.\npkg/db.py (used by 1)\n  1: def connect()\n"
 }
 
 test "module names" {
@@ -72,10 +119,11 @@ test "module names" {
 }
 
 test "any input ends without a trap" (seed: u64, mut random: std.Tape) {
-    let parts = ["class A", "{", "}", "(", ")", "`", "$${", "'", "\"", "/", "/*", "=>", "=", "<", ">", "\n", "def f", "async", ":", ",", "export const x", "\\", "@", "#", "import", "from", ";", "é"]
+    let parts = ["class A", "{", "}", "(", ")", "`", "$${", "'", "\"", "/", "/*", "=>", "=", "<", ">", "\n", "def f", "async", ":", ",", "export const x", "\\", "@", "#", "import", "from", "<<EOF", "#if", "#else", "#endif", "class", "fn", "func", "(", "impl", "R\"", "r#", "--[[", "type", "template <", ";", "é"]
     let src = ""
     for _ in 0..random.pick(40) { src.push(parts[random.pick(parts.len())]); src.push(" ") }
-    let a = scan("a.ts", src, .Script)
-    let b = scan("a.py", src, .Python)
-    assert a.defs.len() + b.defs.len() <= src.len()
+    for path in ["a.ts", "a.py", "a.cpp", "a.cs", "a.go", "a.rs", "a.rb", "a.php", "a.kt", "a.sh", "a.lua", "a.hs", "a.clj", "a.sql", "a.erl", "a.tf", "a.xyz", "a.vue"] {
+        let lang = lang_of(path) ?? Lang.Other
+        assert scan(path, src, lang).defs.len() <= src.len()
+    }
 }

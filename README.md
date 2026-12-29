@@ -1,8 +1,12 @@
-# blood-map
+<img src="assets/header.svg" alt="blood-map: an outline of any codebase, for AI coding agents" width="100%">
 
-Prints a short outline of a Python, TypeScript or JavaScript codebase for an AI coding agent: the most used files first, with their main functions, classes and types, and which files use which.
+[![written in Blood](assets/badge.svg)](https://github.com/anomalyco/blood)
+
+Prints a short outline of any codebase for an AI coding agent: the most used files first, with their main functions, classes and types, and which files use which.
 
 **Experimental.** Written in [Blood](https://github.com/anomalyco/blood) 0.0.26. Blood is early pre-alpha and changes without backward compatibility, so a later version may not build this.
+
+This is an independent project. It is not made, endorsed by or affiliated with Anomaly, the makers of Blood.
 
 ```sh
 blood build -o blood-map
@@ -13,25 +17,69 @@ blood build -o blood-map
 
 Building needs Blood 0.0.26 and Clang 16 or newer.
 
+```
+# 2 of 710 source files, most used first. Numbers are lines.
+# Approximate, by files: other (9).
+caddy.go (used by 204)
+  uses: admin.go, context.go, modules.go, logging.go, storage.go, +6 more
+  68: type Config struct
+  98: type App interface
+  104: func Run(cfg *Config) error
+```
+
+Colours show only in a terminal. Output sent to a file, a pipe or an agent is plain text. `--color always` or `never` and `NO_COLOR` override that.
+
+## Languages
+
+**Precise** means it finds at least 99% of the definitions a real parser finds. The output names the languages in a project that are only approximate.
+
+| Level | Languages |
+|---|---|
+| Precise | Python, TypeScript, JavaScript, Go, Rust, Java, C#, Ruby, PHP, Kotlin, Swift |
+| Approximate, measured | C, C++, Scala, Lua, Shell |
+| Approximate, only looked over | Dart, Elixir, Erlang, Haskell, Lisp and Clojure, SQL, Terraform, Zig, Blood |
+| General rules, only looked over | Any other text file with an extension. Tried on Nim, Julia and Perl. |
+
+Scripts inside Vue and Svelte files are read as TypeScript. A project with no definitions gets a list of its files instead.
+
 ## How it works
 
-- Follows `.gitignore` and skips hidden folders and files over 1 MB.
+- Follows `.gitignore` and skips hidden folders, binary files and files over 1 MB.
 - A small tokenizer finds definitions. It is not a full parser.
-- File A uses file B when A mentions a name B defines and also imports that name or B's module.
+- File A uses file B when A mentions a name B defines and also imports that name, B's module or B's folder. Languages that see their own folder without importing it, such as Go and Java, link there too.
 - Files are ranked with PageRank over those links.
 
-## What works
+## Accuracy
 
-Checked with Blood 0.0.26 on Linux x86-64 with 4 cores, at the December 29, 2026 versions of these repositories.
+Checked with Blood 0.0.26 on Linux x86-64, at the December 29, 2026 versions of these repositories. "Found" is the share of the parser's definitions that blood-map lists. "Agreed" is the share of blood-map's definitions that the parser lists too.
 
-| Repository | Source files | Definitions in the language's own parser | Missed | Time |
-|---|---:|---:|---:|---:|
-| Flask (Python) | 83 | 927 | 0 | 6 ms |
-| Django (Python) | 3,049 | 39,547 | 0 | 0.1 s |
-| Zod (TypeScript) | 529 | 3,464 | 2 | 0.03 s |
-| VS Code (TypeScript) | 16,181 | 204,374 | 243 | 1.2 s |
+| Repository | Definitions | Found | Agreed |
+|---|---:|---:|---:|
+| Flask (Python) | 927 | 100% | |
+| Django (Python) | 39,547 | 100% | |
+| Zod (TypeScript) | 3,464 | 99.9% | |
+| VS Code (TypeScript) | 204,374 | 99.9% | |
+| Caddy (Go) | 4,669 | 100% | 100% |
+| Tokio (Rust) | 9,850 | 100% | 90.0% ¹ |
+| Guava (Java) | 64,087 | 99.0% | 99.9% |
+| Newtonsoft.Json (C#) | 9,350 | 100% | 99.2% |
+| Rails (Ruby) | 54,966 | 99.3% | 99.9% |
+| Laravel (PHP) | 38,304 | 100% | 100% |
+| OkHttp (Kotlin) | 7,796 | 100% | 98.3% |
+| Alamofire (Swift) | 2,763 | 99.7% | 100% |
+| Redis (C) | 11,581 | 97.8% | 93.0% ¹ |
+| LevelDB (C++) | 2,170 | 98.4% | 90.6% ¹ |
+| Play Framework (Scala) | 8,397 | 97.1% | 92.6% |
+| telescope.nvim (Lua) | 569 | 98.6% | 99.5% |
+| Oh My Zsh (Shell) | 870 | 97.0% | 68.3% ¹ |
 
-Python was compared with `ast`, and TypeScript and JavaScript with the TypeScript 5 compiler. Hidden folders are left out of the last two counts.
+¹ In a sample, the extra definitions were real ones that the parser missed, for example inside macros or in zsh syntax.
+
+Python was compared with `ast`, TypeScript with the TypeScript 5 compiler and the rest with tree-sitter. Definitions inside functions and anonymous classes are left out for the tree-sitter languages.
+
+## Speed
+
+On 4 cores: Django 0.1 s, VS Code (16,181 files) 1.3 s, the Linux kernel (78,282 files) 6 s.
 
 ## What isn't tested
 
@@ -41,11 +89,17 @@ Python was compared with `ast`, and TypeScript and JavaScript with the TypeScrip
 
 ## Known limits
 
+- C links go by name, so a common function defined in many places can lift the wrong file. In the Linux kernel, one processor's `string.c` ranks second.
 - Text with quotes inside JSX can hide the definitions after it.
 - Names re-exported under another module can be linked to the wrong file or not at all.
+- Operator methods, such as Ruby's `==`, and Python module variables are not listed.
+- Files without an extension are not read, even with a `#!` line.
 - Token counts are estimates (bytes / 4).
-- Python module variables are not listed.
+
+## Adding a language
+
+Most languages are one entry in `langs.blood`: extensions, comment and string styles, and the words that start a definition. `TASKS.md` lists what is still missing.
 
 ## Tests
 
-`blood test --all-reaching`. The scripts in `check/` list definitions with Python's `ast` and the TypeScript compiler, to compare with `--tags`.
+`blood test --all-reaching`. The scripts in `check/` list definitions with Python's `ast`, the TypeScript compiler and tree-sitter, to compare with `--tags`.

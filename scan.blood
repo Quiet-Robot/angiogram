@@ -8,6 +8,8 @@ pub struct Def {
     pub line: u64
     pub depth: u64
     pub hidden: bool
+    /// Not inside a type, so other files can use it by name alone.
+    pub top: bool
     pub sig: str
 }
 
@@ -21,13 +23,16 @@ pub struct Source {
     pub imports: Vec<u64>
     /// Hash of the name other files import it by.
     pub stem: u64
+    /// Hash of its folder's name, and of its folder's path.
+    pub folder: u64
+    pub place: u64
 }
 
 /// The name a file is imported by: its base name, or its folder for `__init__.py` and `index.ts`.
 pub fn stem_of(path: str) -> str {
     let parts = path.split("/")
     let base = parts[parts.len() - 1].split(".")[0].clone()
-    if (base == "__init__" || base == "index") && parts.len() > 1 { return parts[parts.len() - 2].clone() }
+    if has_word(" __init__ index mod lib init main ", base) && parts.len() > 1 { return parts[parts.len() - 2].clone() }
     base
 }
 
@@ -45,20 +50,22 @@ priv fn distinct(mut v: Vec<u64>) {
 }
 
 /// Adds the parts of a quoted module path such as `"../core/util.js"`.
-priv fn add_path(s: [u8], t: Tok, mut out: Vec<u64>) {
+priv fn add_path(s: [u8], t: Tok, mut out: Vec<u64>, group: u64) {
     let from = t.start + 1
     let i = from
     while i < t.end {
         let c = s[i]
         if c == '/' || c == '"' || c == '\'' || c == '.' {
-            if i > from { out.push(name_key(s[from..i], .Script)) }
+            if i > from { out.push(name_key(s[from..i], group)) }
             from = i + 1
         }
         i += 1
     }
 }
 
-priv fn import_words(s: [u8], toks: Vec<Tok>, lang: Lang) -> Vec<u64> {
+const IMPORTS: str = " import use using include require require_relative require_once include_once load alias from open mod source part export extern "
+
+priv fn import_words(s: [u8], toks: Vec<Tok>, lang: Lang, group: u64) -> Vec<u64> {
     let out: Vec<u64> = []
     let i: u64 = 0
     while i < toks.len() {
@@ -69,10 +76,25 @@ priv fn import_words(s: [u8], toks: Vec<Tok>, lang: Lang) -> Vec<u64> {
                 while i < toks.len() && !toks[i].first {
                     if is_punct(toks, i, '(') {
                         let end = skip_group(toks, i)
-                        while i < end { if is_ident(toks, i) { out.push(name_key(s[toks[i].start..toks[i].end], lang)) }; i += 1 }
+                        while i < end { if is_ident(toks, i) { out.push(name_key(s[toks[i].start..toks[i].end], group)) }; i += 1 }
                         continue
                     }
-                    if is_ident(toks, i) { out.push(name_key(s[toks[i].start..toks[i].end], lang)) }
+                    if is_ident(toks, i) { out.push(name_key(s[toks[i].start..toks[i].end], group)) }
+                    i += 1
+                }
+                continue
+            }
+        } else if !(lang is .Script) {
+            let k = if is_punct(toks, i, '#') || is_punct(toks, i, '@') || word_is(s, t, "pub") { i + 1 } else { i }
+            if t.first && is_ident(toks, k) && has_word(IMPORTS, s[toks[k].start..toks[k].end]) {
+                i = k + 1
+                let depth: u64 = 0
+                while i < toks.len() && !(toks[i].first && depth == 0 && !continues(toks, i - 1)) && !is_punct(toks, i, ';') {
+                    let u = toks[i]
+                    if u.kind is .Ident { out.push(name_key(s[u.start..u.end], group)) }
+                    if u.kind is .Text { add_path(s, u, mut out, group) }
+                    if u.kind is .Punct && (u.byte == '(' || u.byte == '{') { depth += 1 }
+                    if u.kind is .Punct && (u.byte == ')' || u.byte == '}') && depth > 0 { depth -= 1 }
                     i += 1
                 }
                 continue
@@ -81,13 +103,13 @@ priv fn import_words(s: [u8], toks: Vec<Tok>, lang: Lang) -> Vec<u64> {
             if t.first && word_is(s, t, "import") {
                 let k = i + 1
                 while k < toks.len() && !(toks[k].kind is .Text) && !is_punct(toks, k, ';') && !is_punct(toks, k, '(') {
-                    if is_ident(toks, k) { out.push(name_key(s[toks[k].start..toks[k].end], lang)) }
+                    if is_ident(toks, k) { out.push(name_key(s[toks[k].start..toks[k].end], group)) }
                     k += 1
                 }
             }
             if t.kind is .Text && i > 0 && (t.byte == '"' || t.byte == '\'') {
-                let call = is_punct(toks, i - 1, '(') && i > 1 && (word_is(s, toks[i - 2], "require") || word_is(s, toks[i - 2], "import"))
-                if call || word_is(s, toks[i - 1], "from") { add_path(s, t, mut out) }
+                let call = follows(toks, i, '(') && i > 1 && (word_is(s, toks[i - 2], "require") || word_is(s, toks[i - 2], "import"))
+                if call || word_is(s, toks[i - 1], "from") { add_path(s, t, mut out, group) }
             }
         }
         i += 1
@@ -96,33 +118,87 @@ priv fn import_words(s: [u8], toks: Vec<Tok>, lang: Lang) -> Vec<u64> {
     out
 }
 
-/// FNV-1a, seeded by language so a Python name never matches a TypeScript one.
+/// FNV-1a, seeded by language group so a Python name never matches a TypeScript one.
 @overflow(wrap)
-pub fn name_key(s: [u8], lang: Lang) -> u64 {
-    let h: u64 = if lang is .Python { 14695981039346656037 } else { 9650029242287828579 }
+pub fn name_key(s: [u8], group: u64) -> u64 {
+    let h: u64 = 14695981039346656037 ^ (group * 9650029242287828579)
     for c in s { h = (h ^ c.to_u64()) * 1099511628211 }
     h
 }
 
-pub fn scan(path: str, src: [u8], lang: Lang) -> Source {
-    let toks = tokenize(src, lang)
-    let refs: Vec<u64> = Vec.with_capacity(toks.len() / 2)
-    for t in toks {
-        if t.kind is .Ident && t.end - t.start > 2 { refs.push(name_key(src[t.start..t.end], lang)) }
+/// Blanks everything outside `<script>` in a Vue or Svelte file, keeping line numbers.
+priv fn script_only(src: [u8]) -> Vec<u8> {
+    let out = src.to_vec()
+    let inside = false
+    let i: u64 = 0
+    while i < src.len() {
+        if src[i] == '<' {
+            let tag = src[i..std.num.min(i + 8, src.len())]
+            if !inside && tag.starts_with(b"<script") {
+                while i < src.len() && src[i] != '>' { out[i] = if src[i] == '\n' { '\n' } else { ' ' }; i += 1 }
+                if i < src.len() { out[i] = ' ' }
+                inside = true
+                i += 1
+                continue
+            }
+            if inside && tag.starts_with(b"</script") { inside = false }
+        }
+        if !inside && src[i] != '\n' { out[i] = ' ' }
+        i += 1
     }
-    distinct(mut refs)
-    let defs = match lang {
-        .Python => python_defs(src, toks),
-        .Script => script_defs(src, toks),
-    }
-    Source { path: path.clone(), lang, defs, refs, imports: import_words(src, toks, lang), stem: name_key(stem_of(path), lang) }
+    out
 }
 
-priv fn text(s: [u8], t: Tok) -> str { std.bytes.to_str(s[t.start..t.end]) ?? "?" }
+pub fn scan(path: str, src: [u8], lang: Lang) -> Source {
+    if path.ends_with(".vue") || path.ends_with(".svelte") {
+        let code = script_only(src)
+        return scan_code(path, code.view_of(), lang)
+    }
+    scan_code(path, src, lang)
+}
+
+priv fn scan_code(path: str, src: [u8], lang: Lang) -> Source {
+    let sp = spec(lang)
+    let toks = tokenize(src, lang, sp)
+    let refs: Vec<u64> = Vec.with_capacity(toks.len() / 2)
+    for t in toks {
+        if t.kind is .Ident && t.end - t.start > 2 { refs.push(name_key(src[t.start..t.end], sp.group)) }
+    }
+    distinct(mut refs)
+    let defs = match sp.shape {
+        .Own => if lang is .Python { python_defs(src, toks) } else { script_defs(src, toks) },
+        .Lines => line_defs(src, toks, lang, sp),
+        .Braces => brace_defs(src, toks, lang, sp),
+    }
+    let parts = path.split("/")
+    let dir = if parts.len() > 1 { parts[parts.len() - 2].clone() } else { "" }
+    let base = parts[parts.len() - 1].len()
+    let place: view str = path[0..path.len() - base]
+    Source {
+        path: path.clone(), lang, defs, refs, imports: import_words(src, toks, lang, sp.group),
+        stem: name_key(stem_of(path), sp.group), folder: name_key(dir, sp.group), place: name_key(place, sp.group),
+    }
+}
+
+/// A definition named by token `name`, with the signature `from..to`.
+priv fn define(s: [u8], toks: Vec<Tok>, name: u64, from: u64, to: u64, group: u64) -> Def {
+    let t = toks[name]
+    let tick = (s[t.start] == '`' || s[t.start] == '"') && t.end - t.start > 2
+    let bytes = if tick { s[t.start + 1..t.end - 1] } else { s[t.start..t.end] }
+    Def {
+        name: std.text.from_utf8_lossy(bytes), key: name_key(bytes, group), line: t.line, depth: 0,
+        hidden: false, top: true, sig: signature(s, toks, from, to),
+    }
+}
+
+priv fn text(s: [u8], t: Tok) -> str { std.text.from_utf8_lossy(s[t.start..t.end]) }
 
 priv fn is_punct(toks: Vec<Tok>, i: u64, c: u8) -> bool {
     i < toks.len() && toks[i].kind is .Punct && toks[i].byte == c
 }
+
+/// Whether the token before `i` is `c`.
+priv fn follows(toks: Vec<Tok>, i: u64, c: u8) -> bool { i > 0 && is_punct(toks, i - 1, c) }
 
 priv fn is_ident(toks: Vec<Tok>, i: u64) -> bool { i < toks.len() && toks[i].kind is .Ident }
 
@@ -168,7 +244,7 @@ priv fn signature(s: [u8], toks: Vec<Tok>, from: u64, to: u64) -> str {
         if t.kind is .Text && t.end - t.start > 24 { out.push_str("...") } else { out.push_bytes(s[t.start..t.end]) }
         if out.len() > SIG_MAX { break }
     }
-    let full = out.to_str() ?? "?"
+    let full = std.text.from_utf8_lossy(out)
     if full.len() <= SIG_MAX { return full }
     let cut = full.floor_char_boundary(SIG_MAX)
     "${full[0..cut]}..."
@@ -184,7 +260,7 @@ priv fn python_defs(s: [u8], toks: Vec<Tok>) -> Vec<Def> {
     let depth: u64 = 0
     while i < toks.len() {
         let t = toks[i]
-        let starts = t.first && depth == 0 && !(i > 0 && is_punct(toks, i - 1, '\\'))
+        let starts = t.first && depth == 0 && !(i > 0 && follows(toks, i, '\\'))
         if starts {
             while scopes.len() > 0 && scopes[scopes.len() - 1].col >= t.col {
                 scopes.truncate(scopes.len() - 1)
@@ -202,8 +278,8 @@ priv fn python_defs(s: [u8], toks: Vec<Tok>) -> Vec<Def> {
                     let name = text(s, toks[k + 1])
                     let hidden = name.starts_with("_") && !name.ends_with("__")
                     defs.push(Def {
-                        key: name_key(s[toks[k + 1].start..toks[k + 1].end], .Python),
-                        name, line: t.line, depth: scopes.len(), hidden, sig: signature(s, toks, i, end),
+                        key: name_key(s[toks[k + 1].start..toks[k + 1].end], 1),
+                        name, line: t.line, depth: scopes.len(), hidden, top: scopes.len() == 0, sig: signature(s, toks, i, end),
                     })
                 }
                 scopes.push(PyScope { col: t.col, class })
@@ -229,7 +305,7 @@ priv fn continues(toks: Vec<Tok>, i: u64) -> bool {
     if !(t.kind is .Punct) { return false }
     match t.byte {
         '=' | '?' | ':' | '&' | '|' | '+' | '-' | ',' | '.' | '<' | '(' | '[' => true,
-        '>' => i > 0 && is_punct(toks, i - 1, '='),
+        '>' => i > 0 && follows(toks, i, '='),
         _ => false,
     }
 }
@@ -268,7 +344,7 @@ priv fn arrow_end(s: [u8], toks: Vec<Tok>, i: u64) -> u64 {
         let angle: u64 = 0
         while j < toks.len() {
             if is_punct(toks, j, '<') { angle += 1 }
-            if is_punct(toks, j, '>') && !is_punct(toks, j - 1, '=') { angle -= 1 }
+            if is_punct(toks, j, '>') && !follows(toks, j, '=') { angle -= 1 }
             if is_punct(toks, j, '(') || is_punct(toks, j, '{') || is_punct(toks, j, '[') {
                 j = skip_group(toks, j)
                 continue
@@ -286,7 +362,7 @@ priv fn arrow_end(s: [u8], toks: Vec<Tok>, i: u64) -> u64 {
     let angle: u64 = 0
     while j < toks.len() {
         if is_punct(toks, j, '<') { angle += 1 }
-        if is_punct(toks, j, '>') && angle > 0 && !is_punct(toks, j - 1, '=') { angle -= 1 }
+        if is_punct(toks, j, '>') && angle > 0 && !follows(toks, j, '=') { angle -= 1 }
         if is_punct(toks, j, ';') || (angle == 0 && is_punct(toks, j, ',')) || is_punct(toks, j, ')') { return i }
         if angle == 0 && is_punct(toks, j, '=') && is_punct(toks, j + 1, '>') { return j + 2 }
         j = if is_punct(toks, j, '(') || is_punct(toks, j, '{') || is_punct(toks, j, '[') { skip_group(toks, j) } else { j + 1 }
@@ -317,7 +393,7 @@ priv fn found(s: [u8], toks: Vec<Tok>, from: u64, name: u64, end: u64, next: u64
     let t = toks[name]
     Found {
         def: Def {
-            name: text(s, t), key: name_key(s[t.start..t.end], .Script), line: t.line, depth, hidden,
+            name: text(s, t), key: name_key(s[t.start..t.end], 2), line: t.line, depth, hidden, top: depth == 0,
             sig: signature(s, toks, from, end),
         },
         next, body,
@@ -421,8 +497,8 @@ priv fn script_defs(s: [u8], toks: Vec<Tok>) -> Vec<Def> {
     while i < toks.len() {
         let t = toks[i]
         let scope: Scope = if scopes.len() == 0 { .Module } else { scopes[scopes.len() - 1] }
-        let fresh = i == 0 || (t.first && !continues(toks, i - 1)) || is_punct(toks, i - 1, ';')
-            || is_punct(toks, i - 1, '}') || is_punct(toks, i - 1, '{')
+        let fresh = i == 0 || (t.first && !continues(toks, i - 1)) || follows(toks, i, ';')
+            || follows(toks, i, '}') || follows(toks, i, '{')
         if body is .None && fresh && !(scope is .Other) {
             let hit = if scope is .Class { member(s, toks, i, named) } else { declaration(s, toks, i, named) }
             if hit is .Some(f) {

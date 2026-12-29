@@ -28,12 +28,23 @@ priv fn holds(sorted: Vec<u64>, x: u64) -> bool {
     false
 }
 
+/// Whether a name is unlikely to be an ordinary word or local variable.
+priv fn distinctive(name: str) -> bool {
+    if name.len() < 4 { return false }
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        if (c >= 'A' && c <= 'Z') || c == '_' { return true }
+    }
+    false
+}
+
 /// A file uses a definition when it mentions the name and also imports that name or its module.
+/// Where a language doesn't need imports, the same folder or a distinctive name is enough.
 pub fn link(files: Vec<Source>) -> Graph {
     let homes: Map<u64, Vec<u64>> = Map.new()
     for i in 0..files.len() {
         for d in files[i].defs {
-            if d.depth > 0 || d.name.len() < 3 { continue }
+            if !d.top || d.name.len() < 3 { continue }
             if homes.get_cloned(d.key) is .Some(at) {
                 if !at.contains(i) {
                     at.push(i)
@@ -44,19 +55,29 @@ pub fn link(files: Vec<Source>) -> Graph {
             }
         }
     }
+    let plain: Set<u64> = Set.new()
+    for f in files { for d in f.defs { if d.top && !distinctive(d.name) { let _ = plain.insert(d.key) } } }
     let mentions: Map<u64, u64> = Map.new()
     let uses: Vec<Vec<Link>> = []
     let users: Vec<u64> = Vec.filled(files.len(), 0)
     let sum: Vec<f64> = Vec.filled(files.len(), 0.0)
     for i in 0..files.len() {
+        let sp = spec(files[i].lang)
+        let own = sp.shape is .Own
         let touched: Vec<u64> = []
         for key in files[i].refs {
             if homes.get_view(key) is .Some(at) {
                 if at.contains(i) { continue }
                 let near: Vec<u64> = []
-                for to in at { if holds(files[i].imports, files[to].stem) { near.push(to) } }
+                for to in at {
+                    let f = files[to]
+                    if holds(files[i].imports, f.stem)
+                        || (!own && (f.place == files[i].place || holds(files[i].imports, f.folder))) { near.push(to) }
+                }
+                if near.len() > MAX_HOMES && !own { continue }
                 if near.len() == 0 {
-                    if at.len() > MAX_HOMES || !holds(files[i].imports, key) { continue }
+                    let clear = sp.open && at.len() == 1 && !plain.contains(key)
+                    if at.len() > MAX_HOMES || !(clear || holds(files[i].imports, key)) { continue }
                     for to in at { near.push(to) }
                 }
                 mentions.insert(key, (mentions.get_cloned(key) ?? 0) + 1)

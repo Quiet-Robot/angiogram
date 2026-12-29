@@ -1,0 +1,271 @@
+/// Definitions in languages where a keyword at the start of a line opens each one, such as Go, Rust
+/// or Ruby. Indentation says what is inside what, so the code has to be formatted normally.
+namespace blood_map
+
+@derive(Copy, Eq)
+priv enum Holds { Types, Space, Body }
+
+@derive(Copy)
+priv struct Block { col: u64, holds: Holds }
+
+priv fn in_list(s: [u8], toks: Vec<Tok>, i: u64, list: str) -> bool {
+    is_ident(toks, i) && has_word(list, s[toks[i].start..toks[i].end])
+}
+
+/// The index after the `<...>` that opens at `i`.
+priv fn skip_angles(toks: Vec<Tok>, i: u64) -> u64 {
+    let depth: u64 = 0
+    let j = i
+    while j < toks.len() {
+        if is_punct(toks, j, '(') || is_punct(toks, j, '[') || is_punct(toks, j, '{') { j = skip_group(toks, j); continue }
+        if is_punct(toks, j, '<') { depth += 1 }
+        if is_punct(toks, j, '>') && !follows(toks, j, '=') && !follows(toks, j, '-') {
+            if depth <= 1 { return j + 1 }
+            depth -= 1
+        }
+        if is_punct(toks, j, ';') { return j }
+        j += 1
+    }
+    j
+}
+
+/// The last part of a dotted name such as `Shape.area`, `List<T>.first` or `M:open`, from `i`.
+priv fn dotted_name(toks: Vec<Tok>, i: u64) -> Option<u64> {
+    let j = i
+    let name: Option<u64> = .None
+    loop {
+        if is_punct(toks, j, '<') { j = skip_angles(toks, j) }
+        if is_punct(toks, j, '&') { j += 1 }
+        if !is_ident(toks, j) || (toks[j].first && j > i) { return name }
+        name = .Some(j)
+        j += 1
+        if is_punct(toks, j, '<') { j = skip_angles(toks, j) }
+        if is_punct(toks, j, '?') && is_punct(toks, j + 1, '.') { j += 1 }
+        if is_punct(toks, j, ':') && is_punct(toks, j + 1, ':') { j += 2 }
+        else if is_punct(toks, j, '.') || (is_punct(toks, j, ':') && is_ident(toks, j + 1) && toks[j].start + 1 == toks[j + 1].start && toks[j - 1].end == toks[j].start) { j += 1 }
+        else { return name }
+    }
+}
+
+/// Where a signature that continues at `from` ends.
+priv fn header_end(s: [u8], toks: Vec<Tok>, from: u64, lang: Lang, sp: Spec) -> u64 {
+    let j = from
+    while j < toks.len() {
+        let t = toks[j]
+        if t.first && !sp.semi {
+            let more = (continues(toks, j - 1) && !follows(toks, j, '?')) || (t.kind is .Punct && (t.byte == ':' || t.byte == '-' || t.byte == ',' || t.byte == '.' || t.byte == ')'))
+                || (is_ident(toks, j) && (lang is .Swift || lang is .Kotlin || lang is .Scala)
+                    && has_word(" where extends with throws rethrows async ", s[t.start..t.end]))
+            if !more || lang is .Ruby || lang is .Shell || lang is .Lua { return j }
+        }
+        if t.kind is .Punct {
+            if t.byte == '(' || t.byte == '[' { j = skip_group(toks, j); continue }
+            if t.byte == '{' {
+                let literal = lang is .Go && (word_is(s, toks[j - 1], "interface") || word_is(s, toks[j - 1], "struct"))
+                    && is_punct(toks, j + 1, '}')
+                if !literal { return j }
+                j = skip_group(toks, j)
+                continue
+            }
+            if t.byte == ';' || t.byte == '}' { return j }
+            if t.byte == '=' && !is_punct(toks, j + 1, '=') && !is_punct(toks, j + 1, '>') && !follows(toks, j, '=') { return j }
+        }
+        if word_is(s, t, "do") && lang is .Elixir { return if follows(toks, j, ',') { j - 1 } else { j } }
+        j += 1
+    }
+    j
+}
+
+/// Skips `public`, `@Inject(...)`, `#[test]`, `pub(crate)` and the like.
+priv fn skip_modifiers(s: [u8], toks: Vec<Tok>, i: u64, sp: Spec) -> u64 {
+    let k = i
+    loop {
+        if is_punct(toks, k, '@') && is_ident(toks, k + 1) {
+            k += 2
+            while is_punct(toks, k, '.') && is_ident(toks, k + 1) { k += 2 }
+            if is_punct(toks, k, '(') && toks[k].start == toks[k - 1].end { k = skip_group(toks, k) }
+        } else if is_punct(toks, k, '#') && is_punct(toks, k + 1, '[') {
+            k = skip_group(toks, k + 1)
+        } else if in_list(s, toks, k, sp.mods) {
+            k += 1
+            if (is_punct(toks, k, '(') || is_punct(toks, k, '[')) && k < toks.len() { k = skip_group(toks, k) }
+            if k < toks.len() && toks[k].kind is .Text { k += 1 }
+        } else if ((in_list(s, toks, k, sp.types) && (in_list(s, toks, k + 1, sp.funcs) || in_list(s, toks, k + 1, sp.types)))
+            || (in_list(s, toks, k, " fun ") && is_word_at(s, toks, k + 1, "interface"))) && !toks[k + 1].first {
+            // `class func`, `enum class`, `fun interface`: the last word says what it is.
+            k += 1
+        } else {
+            return k
+        }
+        if k < toks.len() && toks[k].first { return k }
+    }
+}
+
+@derive(Copy)
+priv struct Hit { name: u64, holds: Holds, end: u64 }
+
+/// Forms that no keyword list covers.
+priv fn special(s: [u8], toks: Vec<Tok>, i: u64, k: u64, lang: Lang) -> Option<Hit> {
+    let top = toks[i].col == 0
+    match lang {
+        .Shell => {
+            if is_ident(toks, k) && is_punct(toks, k + 1, '(') && is_punct(toks, k + 2, ')') { return .Some(Hit { name: k, holds: .Body, end: k + 3 }) }
+        }
+        .Erlang => {
+            if top && is_ident(toks, k) && is_punct(toks, k + 1, '(') && s[toks[k].start] >= 'a' && s[toks[k].start] <= 'z' {
+                return .Some(Hit { name: k, holds: .Body, end: skip_group(toks, k + 1) })
+            }
+        }
+        .Terraform => {
+            // `resource "aws_vpc" "main" {`
+            let name = k
+            while top && name + 1 < toks.len() && toks[name + 1].kind is .Text && !toks[name + 1].first { name += 1 }
+            if name > k { return .Some(Hit { name, holds: .Body, end: name + 1 }) }
+        }
+        .Haskell => {
+            if top && is_ident(toks, k) && is_punct(toks, k + 1, ':') && is_punct(toks, k + 2, ':') {
+                let end = k + 3
+                while end < toks.len() && toks[end].col > 0 { end += 1 }
+                return .Some(Hit { name: k, holds: .Body, end })
+            }
+        }
+        .Lisp => {
+            if top && is_punct(toks, k, '(') && is_ident(toks, k + 1) && s[toks[k + 1].start..toks[k + 1].end].starts_with(b"def") {
+                let name = k + 2
+                while is_punct(toks, name, '^') || is_punct(toks, name, ':') || is_punct(toks, name, '(') { name += if is_punct(toks, name, '(') { 1 } else { 2 } }
+                if is_ident(toks, name) { return .Some(Hit { name, holds: .Body, end: name + 1 }) }
+            }
+        }
+        .Sql => {
+            if is_ident(toks, k) && std.text.eq_ignore_ascii_case(text(s, toks[k]), "create") {
+                let j = k + 1
+                while is_ident(toks, j) && j < k + 6 {
+                    let w = std.text.ascii_lower_str(text(s, toks[j]))
+                    j += 1
+                    if has_word(" table view function procedure trigger type index sequence ", w) {
+                        while is_ident(toks, j) && has_word(" if not exists concurrently ", std.text.ascii_lower_str(text(s, toks[j]))) { j += 1 }
+                        if dotted_name(toks, j) is .Some(name) { return .Some(Hit { name, holds: .Types, end: name + 1 }) }
+                        return .None
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    if lang is .Lua || lang is .Zig || lang is .Other {
+        // `const Point = struct {`, `M.open = function(`, `f <- function(`.
+        if dotted_name(toks, k) is .Some(name) {
+            let eq = if is_punct(toks, name + 1, '<') && is_punct(toks, name + 2, '-') { name + 3 } else if is_punct(toks, name + 1, '=') { name + 2 } else { return .None }
+            if in_list(s, toks, eq, " struct enum union function class interface ") {
+                let body = in_list(s, toks, eq, " function ")
+                let end = if is_punct(toks, eq + 1, '(') { skip_group(toks, eq + 1) } else { eq + 1 }
+                return .Some(Hit { name, holds: if body { .Body } else { .Types }, end })
+            }
+        }
+    }
+    .None
+}
+
+priv fn line_defs(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec) -> Vec<Def> {
+    let defs: Vec<Def> = []
+    let blocks: Vec<Block> = []
+    let i: u64 = 0
+    let depth: u64 = 0
+    while i < toks.len() {
+        let t = toks[i]
+        if t.kind is .Punct && !(lang is .Lisp) {
+            // A Lua table's fields are not definitions.
+            if lang is .Lua && t.byte == '{' { depth += 1 }
+            if lang is .Lua && t.byte == '}' && depth > 0 { depth -= 1 }
+            if t.byte == '(' || t.byte == '[' { depth += 1 }
+            if (t.byte == ')' || t.byte == ']') && depth > 0 { depth -= 1 }
+        }
+        // A definition's first word ends any bracket left open by something misread.
+        let opener = !(lang is .Other) && !(lang is .Lua) && (in_list(s, toks, i, sp.funcs) || in_list(s, toks, i, sp.types) || in_list(s, toks, i, sp.mods))
+        if !t.first || t.kind is .Text || (depth > 0 && !opener && !(t.col == 0 && t.kind is .Ident)) { i += 1; continue }
+        depth = 0
+        let joins = (t.kind is .Punct && (t.byte == '{' || t.byte == ')' || t.byte == ']')) || word_is(s, t, "where")
+        if joins { i += 1; continue }
+        while blocks.len() > 0 && blocks[blocks.len() - 1].col >= t.col { blocks.truncate(blocks.len() - 1) }
+        let level: u64 = 0
+        let local = false
+        let top = true
+        for b in blocks {
+            level += 1
+            if b.holds is .Body { local = true }
+            if b.holds is .Types { top = false }
+        }
+        let k = skip_modifiers(s, toks, i, sp)
+        if k >= toks.len() || (toks[k].first && k > i) { i = if k > i { k } else { i + 1 }; continue }
+        let hit: Option<Hit> = .None
+        let method = false
+        if in_list(s, toks, k, sp.boxes) {
+            blocks.push(Block { col: t.col, holds: .Types })
+            i = k + 1
+            continue
+        }
+        let is_fn = in_list(s, toks, k, sp.funcs)
+        if is_fn || in_list(s, toks, k, sp.types) {
+            let from = k + 1
+            if is_punct(toks, from, '!') { from += 1 }
+            if lang is .Go && is_punct(toks, from, '(') {
+                if is_fn {
+                    from = skip_group(toks, from)
+                    method = true
+                } else {
+                    // `type ( A struct {...}; B int )`
+                    let stop = skip_group(toks, from)
+                    let j = from + 1
+                    while j < stop {
+                        if toks[j].first && is_ident(toks, j) && !local {
+                            let d = define(s, toks, j, j, header_end(s, toks, j + 1, lang, sp), sp.group)
+                            d.sig = "type ${d.sig}"
+                            defs.push(move d)
+                        }
+                        j = if is_punct(toks, j, '(') || is_punct(toks, j, '{') || is_punct(toks, j, '[') { skip_group(toks, j) } else { j + 1 }
+                    }
+                    i = stop
+                    continue
+                }
+            }
+            let holds: Holds = if is_fn { .Body } else if in_list(s, toks, k, sp.spaces) { .Space } else { .Types }
+            if dotted_name(toks, from) is .Some(name) {
+                let split = lang is .Other && !is_fn && (is_punct(toks, name + 1, ':') || is_punct(toks, name + 1, ','))
+                if !split { hit = .Some(Hit { name, holds, end: header_end(s, toks, name + 1, lang, sp) }) }
+            } else if word_is(s, toks[k], "init") && k + 1 < toks.len() {
+                hit = .Some(Hit { name: k, holds, end: header_end(s, toks, k + 1, lang, sp) })
+            } else if holds is .Types {
+                // An unnamed one, such as `companion object {`.
+                blocks.push(Block { col: t.col, holds })
+            } else if is_fn && !(lang is .Other) {
+                // An operator, such as `func ==(`.
+                blocks.push(Block { col: t.col, holds })
+            }
+        } else {
+            hit = special(s, toks, i, k, lang)
+        }
+        if hit is .Some(h) {
+            let key = name_key(s[toks[h.name].start..toks[h.name].end], sp.group)
+            // Erlang repeats the name for each clause.
+            let again = lang is .Erlang && defs.len() > 0 && defs[defs.len() - 1].key == key
+            if !local && !again {
+                let d = define(s, toks, h.name, i, h.end, sp.group)
+                d.depth = level
+                d.top = top && !method
+                d.hidden = is_hidden(s, toks, i, k)
+                defs.push(move d)
+            }
+            blocks.push(Block { col: t.col, holds: h.holds })
+            i = if h.end > i { h.end } else { i + 1 }
+            continue
+        }
+        i += 1
+    }
+    defs
+}
+
+/// Whether the words before the keyword at `k` make it private.
+priv fn is_hidden(s: [u8], toks: Vec<Tok>, i: u64, k: u64) -> bool {
+    for j in i..k { if in_list(s, toks, j, " private fileprivate priv ") { return true } }
+    in_list(s, toks, k, " defp defmacrop ")
+}

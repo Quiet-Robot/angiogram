@@ -1,0 +1,175 @@
+/// What the scanners need to know about each language. To add one: add a `Lang`, its extensions in
+/// `lang_of`, and a `Spec`. Languages without a `Spec` of their own use `Lang.Other`.
+namespace blood_map
+
+@derive(Copy, Eq, Show)
+pub enum Lang {
+    Python, Script, C, Cpp, Java, CSharp, Dart, Go, Rust, Ruby, Php, Kotlin, Swift, Scala, Shell, Lua,
+    Elixir, Erlang, Blood, Zig, Haskell, Lisp, Sql, Terraform, Other
+}
+
+/// What a `'` opens: a string, a single character (else it is a lifetime or a prime), or nothing.
+@derive(Copy, Eq, Show)
+pub enum Quote { Text, Char, Plain }
+
+/// How definitions are found: by indentation, by braces, or by a scanner of its own.
+@derive(Copy, Eq, Show)
+pub enum Shape { Own, Lines, Braces }
+
+/// Keyword lists are words separated by spaces, with one at each end.
+pub struct Spec {
+    pub title: str
+    /// Languages in one group can use each other's definitions.
+    pub group: u64
+    pub shape: Shape = .Lines
+    /// Finds at least 99% of what a real parser finds; see the README. Others are marked approximate.
+    pub exact: bool = false
+    pub slash: bool = true
+    pub hash: bool = false
+    pub dash: bool = false
+    pub quote: Quote = .Char
+    pub triple: bool = false
+    /// Strings can span lines.
+    pub long: bool = false
+    /// `#` starts a preprocessor line.
+    pub macros: bool = false
+    /// A signature runs to `{` or `;` even across lines.
+    pub semi: bool = false
+    /// Files see each other's names without importing them.
+    pub open: bool = false
+    pub types: str = " "
+    pub funcs: str = " "
+    /// Blocks that hold definitions and are not worth listing, such as `impl`.
+    pub boxes: str = " "
+    /// Types that only group others, such as a Ruby `module`.
+    pub spaces: str = " "
+    pub mods: str = " "
+}
+
+pub fn has_word(list: str, w: [u8]) -> bool {
+    let n = w.len()
+    if n == 0 || n + 2 > list.len() { return false }
+    for i in 0..list.len() - n - 1 {
+        if list.byte(i) != ' ' || list.byte(i + n + 1) != ' ' { continue }
+        let same = for k in 0..n {
+            if list.byte(i + 1 + k) != w[k] { break false }
+        } else { true }
+        if same { return true }
+    }
+    false
+}
+
+pub fn extension(path: str) -> str {
+    let parts = path.split("/")
+    let name = parts[parts.len() - 1].split(".")
+    if name.len() < 2 { return "" }
+    std.text.ascii_lower_str(name[name.len() - 1])
+}
+
+const DOCS: str = " md mdx markdown rst txt adoc org tex html htm xhtml xml xsl svg css scss sass less styl json jsonc json5 jsonl ndjson yaml yml toml ini cfg conf env properties plist lock sum mod csv tsv log diff patch map po pot pem crt key snap out golden expected ipynb xcstrings strings resx csproj vcxproj sln iml pbxproj storyboard xib editorconfig gitignore gitattributes gitmodules npmrc license "
+const BINARY: str = " png jpg jpeg gif webp ico icns bmp tiff avif heic psd pdf zip gz tgz bz2 xz zst 7z rar tar jar war class o a so dylib dll exe lib pdb wasm bin dat db sqlite woff woff2 ttf otf eot mp3 mp4 mov avi mkv webm wav flac ogg pyc pyo node keystore der p12 "
+
+/// The language of a file, or `None` when it is not source code.
+pub fn lang_of(path: str) -> Option<Lang> {
+    if path.ends_with(".min.js") { return .None }
+    let ext = extension(path)
+    if ext == "" || has_word(DOCS, ext) || has_word(BINARY, ext) { return .None }
+    .Some(match ext {
+        "py" | "pyi" | "pyw" => .Python,
+        "ts" | "tsx" | "js" | "jsx" | "mts" | "cts" | "mjs" | "cjs" | "vue" | "svelte" => .Script,
+        "c" => .C,
+        "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx" | "inl" | "ino" | "cu" => .Cpp,
+        "java" => .Java,
+        "cs" => .CSharp,
+        "dart" => .Dart,
+        "go" => .Go,
+        "rs" => .Rust,
+        "rb" | "rake" | "gemspec" => .Ruby,
+        "php" => .Php,
+        "kt" | "kts" => .Kotlin,
+        "swift" => .Swift,
+        "scala" | "sc" => .Scala,
+        "sh" | "bash" | "zsh" | "ksh" => .Shell,
+        "lua" => .Lua,
+        "ex" | "exs" => .Elixir,
+        "blood" => .Blood,
+        "zig" => .Zig,
+        "hs" => .Haskell,
+        "clj" | "cljs" | "cljc" | "el" | "lisp" | "lsp" | "scm" | "ss" | "rkt" => .Lisp,
+        "sql" => .Sql,
+        "erl" | "hrl" => .Erlang,
+        "tf" | "hcl" => .Terraform,
+        _ => .Other,
+    })
+}
+
+const JAVA_MODS: str = " public private protected static final abstract native synchronized default strictfp sealed "
+
+pub fn spec(lang: Lang) -> Spec {
+    match lang {
+        .Python => Spec { title: "Python", group: 1, shape: .Own, exact: true, slash: false, hash: true, quote: .Text, triple: true },
+        .Script => Spec { title: "TypeScript/JavaScript", group: 2, shape: .Own, exact: true, quote: .Text },
+        .C => Spec { title: "C", group: 3, shape: .Braces, macros: true, types: " struct union enum ", boxes: " namespace " },
+        .Cpp => Spec { title: "C++", group: 3, shape: .Braces, macros: true, types: " struct union enum class ", boxes: " namespace " },
+        .Java => Spec {
+            title: "Java", group: 4, exact: true, shape: .Braces, triple: true,
+            types: " class interface enum record ", mods: JAVA_MODS.clone(),
+        },
+        .CSharp => Spec {
+            title: "C#", group: 5, exact: true, shape: .Braces, triple: true, macros: true, open: true,
+            types: " class interface struct enum record ", boxes: " namespace ",
+        },
+        .Dart => Spec {
+            title: "Dart", group: 6, shape: .Braces, triple: true, quote: .Text,
+            types: " class mixin extension enum ",
+        },
+        .Go => Spec { title: "Go", group: 7, exact: true, types: " type ", funcs: " func " },
+        .Rust => Spec {
+            title: "Rust", group: 8, exact: true, long: true, semi: true, types: " struct enum trait type union mod macro_rules ",
+            funcs: " fn ", boxes: " impl ", mods: " pub async const unsafe extern default ",
+        },
+        .Ruby => Spec {
+            title: "Ruby", group: 9, exact: true, slash: false, hash: true, quote: .Text, open: true,
+            types: " class module ", funcs: " def ", spaces: " module ", mods: " private protected public private_class_method module_function memoize ",
+        },
+        .Php => Spec {
+            title: "PHP", group: 10, exact: true, hash: true, quote: .Text, long: true, semi: true, open: true,
+            types: " class interface trait enum ", funcs: " function ", mods: " public private protected static final abstract readonly ",
+        },
+        .Kotlin => Spec {
+            title: "Kotlin", group: 4, exact: true, triple: true, types: " class interface object typealias ", funcs: " fun ",
+            mods: " public private protected internal open abstract final sealed data enum annotation inner value inline override suspend operator infix tailrec external expect actual const lateinit companion noinline crossinline ",
+        },
+        .Swift => Spec {
+            title: "Swift", group: 11, exact: true, triple: true, open: true, types: " class struct enum protocol actor extension typealias associatedtype ",
+            funcs: " func init ",
+            mods: " public private fileprivate internal open package final static override mutating nonmutating convenience required indirect nonisolated isolated prefix postfix infix optional dynamic distributed async ",
+        },
+        .Scala => Spec {
+            title: "Scala", group: 4, triple: true, types: " class object trait enum type ", funcs: " def ",
+            mods: " private protected final sealed abstract case implicit lazy override inline package opaque transparent open ",
+        },
+        .Shell => Spec { title: "Shell", group: 12, long: true, slash: false, hash: true, quote: .Text, funcs: " function " },
+        .Lua => Spec { title: "Lua", group: 13, slash: false, dash: true, quote: .Text, funcs: " function ", mods: " local " },
+        .Elixir => Spec {
+            title: "Elixir", group: 14, slash: false, hash: true, quote: .Text, triple: true, open: true,
+            types: " defmodule defprotocol defimpl ", funcs: " def defp defmacro defmacrop defguard defdelegate ",
+        },
+        .Blood => Spec {
+            title: "Blood", group: 15, semi: true, open: true, types: " struct enum trait service layer type ", funcs: " fn ",
+            boxes: " impl ", mods: " pub priv linear extern const ",
+        },
+        .Zig => Spec { title: "Zig", group: 16, semi: true, funcs: " fn ", mods: " pub const var export extern inline threadlocal " },
+        .Haskell => Spec { title: "Haskell", group: 17, slash: false, dash: true, types: " data newtype type class " },
+        .Lisp => Spec { title: "Lisp", group: 18, slash: false, quote: .Plain, long: true },
+        .Sql => Spec { title: "SQL", group: 19, dash: true, quote: .Text, open: true },
+        .Erlang => Spec { title: "Erlang", group: 20, slash: false },
+        .Terraform => Spec { title: "Terraform", group: 21, hash: true, open: true },
+        .Other => Spec {
+            title: "other", group: 22, open: true, hash: true, triple: true,
+            types: " class struct trait interface enum module type record object protocol message service union contract library namespace data newtype instance schema model component entity actor mixin input signature functor template role unit program ",
+            funcs: " func function fn fun def proc procedure sub subroutine method macro rpc predicate lemma theorem definition fixpoint let ",
+            mods: " pub public private protected internal export local static async inline extern final abstract override virtual pure partial shared global sealed open default unsafe const constexpr mutable rec ",
+        },
+    }
+}

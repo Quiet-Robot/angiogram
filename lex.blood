@@ -1,10 +1,7 @@
-/// A small tokenizer shared by the Python and TypeScript/JavaScript scanners. It keeps just enough
+/// One small tokenizer for every language. It keeps just enough
 /// (identifiers, brackets, line starts) to find definitions, and never fails: a construct it
 /// misreads ends at the next newline.
 namespace blood_map
-
-@derive(Copy, Eq, Show)
-pub enum Lang { Python, Script }
 
 @derive(Copy, Eq, Show)
 pub enum Kind { Ident, Punct, Text }
@@ -19,15 +16,6 @@ pub struct Tok {
     pub end: u64
     pub line: u64
     pub col: u64
-}
-
-pub fn lang_of(name: str) -> Option<Lang> {
-    if name.ends_with(".min.js") { return .None }
-    if name.ends_with(".py") || name.ends_with(".pyi") { return .Some(.Python) }
-    for ext in [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"] {
-        if name.ends_with(ext) { return .Some(.Script) }
-    }
-    .None
 }
 
 priv fn is_word_start(c: u8) -> bool {
@@ -106,11 +94,112 @@ pub fn word_is(s: [u8], t: Tok, w: str) -> bool {
     true
 }
 
-pub fn tokenize(s: [u8], lang: Lang) -> Vec<Tok> {
+/// The end of a string that may span lines. `double` means a quote is escaped by doubling it.
+priv fn long_end(s: [u8], i: u64, quote: u8, double: bool) -> u64 {
+    let j = i + 1
+    while j < s.len() {
+        if s[j] == '\\' && !double { j += 2; continue }
+        if s[j] == quote {
+            if double && at(s, j + 1) == quote { j += 2; continue }
+            return j + 1
+        }
+        j += 1
+    }
+    s.len()
+}
+
+/// The end of a raw string closed by `close`, then `hashes` times `#`.
+priv fn raw_end(s: [u8], i: u64, close: u8, hashes: u64) -> u64 {
+    let j = i
+    while j < s.len() {
+        if s[j] == close {
+            let n: u64 = 0
+            while n < hashes && at(s, j + 1 + n) == '#' { n += 1 }
+            if n == hashes { return j + 1 + n }
+        }
+        j += 1
+    }
+    s.len()
+}
+
+/// The end of a C++ `R"tag(...)tag"` opened at the quote `i`.
+priv fn cpp_raw_end(s: [u8], i: u64) -> u64 {
+    let open = i + 1
+    while open < s.len() && s[open] != '(' && open - i < 20 { open += 1 }
+    let tag = open - i - 1
+    let j = open
+    while j < s.len() {
+        if s[j] == ')' && at(s, j + 1 + tag) == '"' {
+            let same = true
+            for k in 0..tag { if at(s, j + 1 + k) != s[i + 1 + k] { same = false } }
+            if same { return j + tag + 2 }
+        }
+        j += 1
+    }
+    s.len()
+}
+
+/// The end of a `'x'` character at `i`, or `i` when the quote opens none.
+priv fn char_end(s: [u8], i: u64) -> u64 {
+    if at(s, i + 1) == '\\' {
+        for j in i + 3..i + 14 { if at(s, j) == '\'' { return j + 1 } }
+        return i
+    }
+    for j in i + 2..i + 6 {
+        if at(s, j) == '\'' && (j == i + 2 || at(s, i + 1) >= 128) { return j + 1 }
+    }
+    i
+}
+
+/// The tag of a here-document opened by the `<<` at `i`, as a range, or an empty one.
+priv fn heredoc_tag(s: [u8], i: u64) -> (u64, u64) {
+    let j = i + 2
+    if at(s, j) == '<' { j += 1 }
+    let loose = at(s, j) == '-' || at(s, j) == '~'
+    if loose { j += 1 }
+    let quoted = at(s, j) == '"' || at(s, j) == '\''
+    if quoted { j += 1 }
+    let from = j
+    while is_word(at(s, j)) { j += 1 }
+    let upper = at(s, from) >= 'A' && at(s, from) <= 'Z'
+    if j == from || is_digit(s[from]) || !(upper || loose || quoted) { return (0, 0) }
+    (from, j)
+}
+
+/// The start of the line after the one that closes the here-document `tag`.
+priv fn heredoc_end(s: [u8], i: u64, tag: (u64, u64)) -> u64 {
+    let j = i
+    while j < s.len() {
+        while at(s, j) == ' ' || at(s, j) == '\t' { j += 1 }
+        let k: u64 = 0
+        while tag.0 + k < tag.1 && at(s, j + k) == s[tag.0 + k] { k += 1 }
+        if tag.0 + k == tag.1 && !is_word(at(s, j + k)) { return j + k }
+        while j < s.len() && s[j] != '\n' { j += 1 }
+        j += 1
+    }
+    s.len()
+}
+
+/// The end of the preprocessor line at `i`, with its continuations.
+priv fn directive_end(s: [u8], i: u64) -> u64 {
+    let j = i
+    while j < s.len() && s[j] != '\n' {
+        if s[j] == '\\' && at(s, j + 1) == '\r' { j += 2 } else if s[j] == '\\' && at(s, j + 1) == '\n' { j += 1 }
+        j += 1
+    }
+    if j > s.len() { s.len() } else { j }
+}
+
+pub fn tokenize(s: [u8], lang: Lang, sp: Spec) -> Vec<Tok> {
     let toks: Vec<Tok> = Vec.with_capacity(s.len() / 5 + 8)
-    // One entry per open brace: true when it closes a template's `${`.
+    // One entry per open brace: true when it closes a template's `$${`.
     let braces: Vec<bool> = []
-    let py = lang is .Python
+    let script = lang is .Script
+    // Open braces now, and at each enclosing `#if`.
+    let open: u64 = 0
+    let ifs: Vec<u64> = []
+    let heredocs = lang is .Shell || lang is .Ruby || lang is .Php || lang is .Other
+    let pending: (u64, u64) = (0, 0)
     let i: u64 = 0
     let line: u64 = 1
     let line_at: u64 = 0
@@ -118,46 +207,116 @@ pub fn tokenize(s: [u8], lang: Lang) -> Vec<Tok> {
     if at(s, 0) == 239 && at(s, 1) == 187 && at(s, 2) == 191 { i = 3; line_at = 3 }
     while i < s.len() {
         let c = s[i]
-        if c == '\n' { i += 1; line += 1; line_at = i; first = true; continue }
+        if c == '\n' {
+            i += 1; line += 1; line_at = i; first = true
+            if pending.1 > 0 {
+                let stop = heredoc_end(s, i, pending)
+                pending = (0, 0)
+                for k in i..stop { if s[k] == '\n' { line += 1; line_at = k + 1 } }
+                i = stop
+            }
+            continue
+        }
         if c == ' ' || c == '\t' || c == '\r' { i += 1; continue }
         let next = at(s, i + 1)
-        if (py && c == '#') || (!py && c == '/' && next == '/') || (c == '#' && next == '!' && i == 0) {
+        if c == '\\' && lang is .Shell && next != '\n' { i += 2; first = false; continue }
+        let spaced = i == 0 || at(s, i - 1) == ' ' || at(s, i - 1) == '\t' || at(s, i - 1) == '\n' || at(s, i - 1) == ';'
+        let note = (sp.slash && c == '/' && next == '/')
+            || (c == '#' && next == '!' && i == 0)
+            || (c == '#' && sp.hash && !(lang is .Php && next == '[') && !(lang is .Shell && !spaced)
+                && !(lang is .Other && next != ' ' && next != '#'))
+            || (sp.dash && c == '-' && next == '-' && !(at(s, i + 2) == '[' && at(s, i + 3) == '['))
+            || (lang is .Lisp && c == ';') || (lang is .Erlang && c == '%')
+        if note {
             while i < s.len() && s[i] != '\n' { i += 1 }
             continue
         }
-        if !py && c == '/' && next == '*' {
+        let block: u8 = if sp.slash && c == '/' && next == '*' { '/' } else if lang is .Haskell && c == '{' && next == '-' { '}' }
+            else if sp.dash && c == '-' && next == '-' { ']' } else { 0 }
+        if block != 0 {
             i += 2
-            while i < s.len() && !(s[i] == '*' && at(s, i + 1) == '/') {
+            let mark: u8 = if block == '/' { '*' } else if block == '}' { '-' } else { ']' }
+            while i < s.len() && !(s[i] == mark && at(s, i + 1) == block) {
                 if s[i] == '\n' { line += 1; line_at = i + 1; first = true }
                 i += 1
             }
             i += 2
             continue
         }
+        if sp.macros && c == '#' && first {
+            let k = i + 1
+            while at(s, k) == ' ' { k += 1 }
+            let a = at(s, k)
+            let b = at(s, k + 1)
+            if !(a == 'i' && b == 'n') {
+                if a == 'i' && b == 'f' { ifs.push(open) }
+                if a == 'e' && b == 'n' && at(s, k + 3) == 'i' && ifs.len() > 0 { ifs.truncate(ifs.len() - 1) }
+                if a == 'e' && b == 'l' && ifs.len() > 0 {
+                    // Each branch starts at the brace depth of its `#if`, so that braces stay balanced.
+                    let want = ifs[ifs.len() - 1]
+                    while open != want {
+                        let byte: u8 = if open > want { '}' } else { '{' }
+                        toks.push(Tok { kind: .Punct, byte, first: false, start: i, end: i, line, col: 0 })
+                        open = if open > want { open - 1 } else { open + 1 }
+                    }
+                }
+                let stop = directive_end(s, i)
+                for k2 in i..stop { if s[k2] == '\n' { line += 1; line_at = k2 + 1 } }
+                i = stop
+                continue
+            }
+        }
+        if heredocs && c == '<' && next == '<' {
+            let tag = heredoc_tag(s, i)
+            if tag.1 > 0 { pending = tag; i = tag.1; if at(s, i) == '"' || at(s, i) == '\'' { i += 1 }; continue }
+        }
         let start = i
         let kind: Kind = .Text
+        let wordy = lang is .Shell || lang is .Lisp
         if is_word_start(c) {
             kind = .Ident
-            while i < s.len() && is_word(s[i]) { i += 1 }
+            while i < s.len() && (is_word(s[i]) || (wordy && (s[i] == '-' || s[i] == '?' || s[i] == '*' || (s[i] == '!' && lang is .Lisp)))) { i += 1 }
+            let stop = at(s, i)
+            if lang is .Rust && s[i - 1] == 'r' && i - start < 3 && (stop == '"' || stop == '#') {
+                let n: u64 = 0
+                while at(s, i + n) == '#' { n += 1 }
+                if at(s, i + n) == '"' { kind = .Text; i = raw_end(s, i + n + 1, '"', n) }
+            }
+            if lang is .Cpp && s[i - 1] == 'R' && i - start < 4 && stop == '"' { kind = .Text; i = cpp_raw_end(s, i) }
         } else if is_digit(c) {
-            while i < s.len() && (is_word(s[i]) || s[i] == '.') { i += 1 }
-        } else if c == '"' || c == '\'' {
-            i = if py && next == c && at(s, i + 2) == c { triple_end(s, i, c) } else { quoted_end(s, i, c) }
-        } else if !py && c == '`' {
-            let (stop, open) = template_end(s, i + 1)
+            while i < s.len() && (is_word(s[i]) || (s[i] == '.' && at(s, i + 1) != '.')) { i += 1 }
+        } else if c == '"' || (c == '\'' && sp.quote is .Text) {
+            i = if lang is .CSharp && i > 0 && (s[i - 1] == '@' || (s[i - 1] == '$' && i > 1 && s[i - 2] == '@')) { long_end(s, i, c, true) }
+                else if sp.triple && next == c && at(s, i + 2) == c { triple_end(s, i, c) }
+                else if lang is .Shell && c == '\'' { raw_end(s, i + 1, c, 0) }
+                else if sp.long { long_end(s, i, c, false) } else { quoted_end(s, i, c) }
+        } else if c == '\'' && sp.quote is .Char && char_end(s, i) > i {
+            i = char_end(s, i)
+        } else if lang is .Lua && c == '[' && next == '[' {
+            while i < s.len() && !(s[i] == ']' && at(s, i + 1) == ']') { i += 1 }
+            i += 2
+        } else if lang is .Go && c == '`' {
+            i = raw_end(s, i + 1, '`', 0)
+        } else if c == '`' && (lang is .Kotlin || lang is .Swift || lang is .Scala) {
+            kind = .Ident
+            i = quoted_end(s, i, c)
+        } else if script && c == '`' {
+            let (stop, more) = template_end(s, i + 1)
             i = stop
-            if open { braces.push(true) }
-        } else if !py && c == '}' && braces.len() > 0 && braces[braces.len() - 1] {
-            let (stop, open) = template_end(s, i + 1)
+            if more { braces.push(true) }
+        } else if script && c == '}' && braces.len() > 0 && braces[braces.len() - 1] {
+            let (stop, more) = template_end(s, i + 1)
             i = stop
-            if !open { braces.truncate(braces.len() - 1) }
-        } else if !py && c == '/' && regex_ok(s, toks, i) {
+            if !more { braces.truncate(braces.len() - 1) }
+        } else if script && c == '/' && regex_ok(s, toks, i) {
             i = quoted_end(s, i, c)
         } else {
             kind = .Punct
             i += 1
-            if !py && c == '{' { braces.push(false) }
-            if !py && c == '}' && braces.len() > 0 { braces.truncate(braces.len() - 1) }
+            if c == '{' { open += 1 }
+            if c == '}' && open > 0 { open -= 1 }
+            if script && c == '{' { braces.push(false) }
+            if script && c == '}' && braces.len() > 0 { braces.truncate(braces.len() - 1) }
         }
         if i > s.len() { i = s.len() }
         toks.push(Tok { kind, byte: c, first, start, end: i, line, col: start - line_at })

@@ -1,4 +1,4 @@
-/// `blood-map [PATH]`: a compact outline of a Python or TypeScript codebase for an AI coding agent.
+/// `blood-map [PATH]`: a compact outline of any codebase for an AI coding agent.
 namespace blood_map
 
 @derive(cli.Command)
@@ -9,6 +9,8 @@ priv struct Cli {
     jobs: u64,
     @cli.Command(help: "Print every definition as path:line:name, unranked")
     tags: bool,
+    @cli.Command(default: "auto", value_name: "WHEN", help: "auto, always or never; auto colours only a terminal")
+    color: std.sys.ColorMode,
     @cli.Command(positional: true, default: ".", value_name: "PATH", help: "Folder to map")
     path: str,
 }
@@ -24,19 +26,29 @@ priv fn by_score(a: Pick, b: Pick) -> Ordering {
     if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { std.Ord.cmp(a.at, b.at) }
 }
 
+/// Wraps `text` in a terminal colour when `on`.
+priv fn paint(on: bool, code: str, text: str) -> str {
+    if on { "\u{1b}[${code}m$text\u{1b}[0m" } else { text.clone() }
+}
+
+const RED: str = "1;38;5;160"
+const DARK: str = "38;5;131"
+const GREY: str = "38;5;244"
+
 /// One file's part of the map: who uses it, what it uses, and its most used definitions.
-priv fn block(files: Vec<Source>, g: Graph, i: u64) -> str {
+priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool) -> str {
     let f = files[i]
-    let out = "${f.path}"
-    if g.users[i] > 0 { out.push(" (used by ${g.users[i]})") }
+    let out = paint(color, RED, f.path)
+    if g.users[i] > 0 { out.push(paint(color, DARK, " (used by ${g.users[i]})")) }
     out.push("\n")
     if g.uses[i].len() > 0 {
-        out.push("  uses:")
+        let list = "  uses:"
         for k in 0..std.num.min(g.uses[i].len(), MAX_USES) {
-            out.push(if k == 0 { " " } else { ", " })
-            out.push(files[g.uses[i][k].to].path)
+            list.push(if k == 0 { " " } else { ", " })
+            list.push(files[g.uses[i][k].to].path)
         }
-        if g.uses[i].len() > MAX_USES { out.push(", +${g.uses[i].len() - MAX_USES} more") }
+        if g.uses[i].len() > MAX_USES { list.push(", +${g.uses[i].len() - MAX_USES} more") }
+        out.push(paint(color, GREY, list))
         out.push("\n")
     }
     let picks: Vec<Pick> = []
@@ -52,17 +64,31 @@ priv fn block(files: Vec<Source>, g: Graph, i: u64) -> str {
     picks.sort_by { a, b => std.Ord.cmp(a.at, b.at) }
     for p in picks {
         let d = f.defs[p.at]
-        out.push("  ${d.line}: ")
+        out.push(paint(color, DARK, "  ${d.line}: "))
         for _ in 0..d.depth { out.push("  ") }
         out.push(d.sig)
         out.push("\n")
     }
-    if left > 0 { out.push("  +$left more\n") }
+    if left > 0 { out.push(paint(color, GREY, "  +$left more"))
+        out.push("\n") }
     out
 }
 
+/// Which languages the map only estimates, or an empty string.
+priv fn caveat(files: Vec<Source>) -> str {
+    let counts: Map<str, u64> = Map.new()
+    for f in files {
+        let sp = spec(f.lang)
+        if !sp.exact && f.defs.len() > 0 { counts.insert(sp.title.clone(), (counts.get_cloned(sp.title) ?? 0) + 1) }
+    }
+    let names: Vec<str> = []
+    counts.for_each { title, n => names.push("$title ($n)") }
+    names.sort()
+    if names.len() == 0 { "" } else { "# Approximate, by files: ${std.text.join(names, ", ")}.\n" }
+}
+
 /// The map, best-ranked files first, cut near `tokens`.
-pub fn render(files: Vec<Source>, g: Graph, tokens: u64) -> str {
+pub fn render(files: Vec<Source>, g: Graph, tokens: u64, color: bool) -> str {
     let order: Vec<Pick> = []
     for i in 0..files.len() {
         if files[i].defs.len() > 0 { order.push(Pick { at: i, score: g.rank[i] }) }
@@ -70,38 +96,62 @@ pub fn render(files: Vec<Source>, g: Graph, tokens: u64) -> str {
     order.sort_by(by_score)
     let out = std.bytes.Bytes.new()
     let shown: u64 = 0
+    let size: u64 = 0
     for p in order {
-        let part = block(files, g, p.at)
-        if tokens > 0 && shown > 0 && (out.len() + part.len()) / 4 > tokens { break }
-        out.push_str(part)
+        let part = block(files, g, p.at, false)
+        if tokens > 0 && shown > 0 && (size + part.len()) / 4 > tokens { break }
+        size += part.len()
+        out.push_str(if color { block(files, g, p.at, true) } else { part })
         shown += 1
     }
-    let head = "# $shown of ${files.len()} source files, most used first. Numbers are lines.\n"
-    "$head${out.to_str() ?? ""}"
+    let head = "# $shown of ${files.len()} source files, most used first. Numbers are lines.\n${caveat(files)}"
+    "${paint(color, GREY, head)}${out.to_str() ?? ""}"
+}
+
+/// For a folder without any definition: its files, so that the map is never empty.
+priv fn listing(paths: Vec<str>, tokens: u64) -> str {
+    if paths.len() == 0 { return "# No files here.\n" }
+    let out = "# No definitions found. The folder has ${paths.len()} files:\n"
+    for i in 0..paths.len() {
+        if tokens > 0 && i > 0 && (out.len() + paths[i].len()) / 4 > tokens {
+            out.push("+${paths.len() - i} more\n")
+            break
+        }
+        out.push(paths[i])
+        out.push("\n")
+    }
+    out
+}
+
+priv fn is_binary(s: [u8]) -> bool {
+    for i in 0..std.num.min(s.len(), 1024) { if s[i] == 0 { return true } }
+    false
 }
 
 priv fn load(path: str, rel: str, lang: Lang) -> Option<Source> needs { std.sys.Fs } {
     let src = std.sys.Fs.read(path) ?? return .None
-    if src.len() > MAX_FILE { return .None }
+    if src.len() > MAX_FILE || is_binary(src.view_of()) { return .None }
     .Some(scan(rel, src.view_of(), lang))
 }
 
 priv struct Job { path: str, rel: str, lang: Lang }
 
-priv fn find_jobs(root: str) -> Vec<Job> needs { std.sys.Fs } {
+priv fn find_jobs(root: str, mut paths: Vec<str>) -> Vec<Job> needs { std.sys.Fs } {
     let w = walk.Walk.new(walk.Options.from_strs([root.clone()]))
     let jobs: Vec<Job> = []
     while w.next() is .Some(e) {
         if !(e.kind is .File) { continue }
         let rel = e.rel.to_str() ?? continue
+        paths.push(rel.clone())
         if lang_of(rel) is .Some(lang) { jobs.push(Job { path: e.path.to_str() ?? continue, rel, lang }) }
     }
     jobs
 }
 
-priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, std.os.Libc } fails { std.sys.IoError } {
+priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env } fails { std.sys.IoError } {
     let _ = std.sys.Fs.list(c.path)?
-    let jobs = find_jobs(c.path)
+    let paths: Vec<str> = []
+    let jobs = find_jobs(c.path, mut paths)
     let n = std.num.clamp(if c.jobs > 0 { c.jobs } else { std.os.cpu_count() }, 1, 32)
     let parts: Vec<Vec<Source>> = std.tasks.run_workers(n) { w =>
         let mine: Vec<Source> = []
@@ -121,14 +171,22 @@ priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, st
         std.sys.Stdio.write_out(out.view_of())?
         return 0
     }
-    std.sys.Stdio.write_out(render(files, link(files), c.tokens))?
+    let known = false
+    for f in files { if f.defs.len() > 0 { known = true } }
+    if !known {
+        paths.sort()
+        std.sys.Stdio.write_out(listing(paths, c.tokens))?
+        return 0
+    }
+    let color = c.color.is_enabled(1)
+    std.sys.Stdio.write_out(render(files, link(files), c.tokens, color))?
     0
 }
 
 pub fn main() -> u8 needs { std.sys.Env } {
     provide { std.sys.SystemFs, std.sys.SystemStdio, std.os.Libc, std.tasks.PoolTasks } {
         try {
-            let c = cli.parse_versioned<Cli>("blood-map", "0.1.0", std.os.args())?
+            let c = cli.parse_versioned<Cli>("blood-map", "0.2.0", std.os.args())?
             run(c)?
         } catch {
             std.sys.IoError { .. } => { std.sys.Stdio.eprintln("blood-map: cannot read that folder"); 1 },

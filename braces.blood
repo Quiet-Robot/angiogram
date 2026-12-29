@@ -1,0 +1,195 @@
+/// Definitions in the C family, where a function has no keyword and only braces show its body.
+namespace blood_map
+
+priv struct Room { scope: Scope, name: str }
+
+const NOT_NAMES: str = " if for while switch catch return sizeof new delete throw noexcept alignas decltype requires __attribute__ __declspec throws static_assert typeof this base super _Static_assert "
+
+priv fn is_group_open(toks: Vec<Tok>, i: u64) -> bool {
+    is_punct(toks, i, '(') || is_punct(toks, i, '[')
+}
+
+/// Where the statement starting at `i` ends: at its `{`, `;`, `}` or `=`.
+priv fn statement_end(s: [u8], toks: Vec<Tok>, i: u64) -> u64 {
+    let j = i
+    let init = false
+    while j < toks.len() {
+        if is_group_open(toks, j) { j = skip_group(toks, j); continue }
+        if is_punct(toks, j, ';') || is_punct(toks, j, '}') { return j }
+        if is_punct(toks, j, '=') && !(j > i && word_is(s, toks[j - 1], "operator")) && !follows(toks, j, '=')
+            && !is_punct(toks, j + 1, '=') && !follows(toks, j, '!') && !follows(toks, j, '<') && !follows(toks, j, '>') { return j }
+        // A constructor's `: x(1), y{2}` may hold braces before the body.
+        if is_punct(toks, j, ':') && j > i && (follows(toks, j, ')') || word_is(s, toks[j - 1], "noexcept")) { init = true }
+        if is_punct(toks, j, '{') {
+            if init && (is_ident(toks, j - 1) || follows(toks, j, '>')) { j = skip_group(toks, j); continue }
+            return j
+        }
+        j += 1
+    }
+    j
+}
+
+/// Skips `template <...>`, `[Attribute]`, `@Annotation(...)`, `public:` and attributes.
+priv fn skip_prefix(s: [u8], toks: Vec<Tok>, i: u64) -> u64 {
+    let k = i
+    loop {
+        if is_word_at(s, toks, k, "template") && is_punct(toks, k + 1, '<') { k = skip_angles(toks, k + 1) }
+        else if is_punct(toks, k, '[') { k = skip_group(toks, k) }
+        else if is_punct(toks, k, '@') && is_ident(toks, k + 1) && !is_word_at(s, toks, k + 1, "interface") {
+            k += 2
+            while is_punct(toks, k, '.') && is_ident(toks, k + 1) { k += 2 }
+            if is_punct(toks, k, '(') { k = skip_group(toks, k) }
+        }
+        else if is_ident(toks, k) && is_punct(toks, k + 1, ':') && !is_punct(toks, k + 2, ':') && in_list(s, toks, k, " public private protected signals slots Q_SIGNALS ") { k += 2 }
+        else { return k }
+    }
+}
+
+priv fn is_caps(s: [u8], t: Tok) -> bool {
+    for i in t.start..t.end { if s[i] >= 'a' && s[i] <= 'z' { return false } }
+    t.end - t.start > 2
+}
+
+/// The function name in `from..end`: what stands before its parameter list.
+priv fn function_name(s: [u8], toks: Vec<Tok>, from: u64, end: u64, room: str, bare: bool) -> Option<u64> {
+    let j = from
+    let name: Option<u64> = .None
+    while j < end {
+        if is_punct(toks, j, ':') && j > from && follows(toks, j, ')') && !is_punct(toks, j + 1, ':') { break }
+        if is_punct(toks, j, '<') && j > from && is_ident(toks, j - 1) && !word_is(s, toks[j - 1], "operator") { j = skip_angles(toks, j); continue }
+        if !is_group_open(toks, j) { j += 1; continue }
+        if is_punct(toks, j, '(') && j > from && !is_punct(toks, j + 1, '*') {
+            let k = j - 1
+            // `first<T>(`
+            if is_punct(toks, k, '>') {
+                while k > from && !is_punct(toks, k, '<') { k -= 1 }
+                if k > from { k -= 1 }
+            }
+            // `operator+(`, `operator()(`
+            let op = k
+            while op > from && op + 4 > k && !is_ident(toks, op) { op -= 1 }
+            if word_is(s, toks[op], "operator") { k = op }
+            if is_ident(toks, k) && !in_list(s, toks, k, NOT_NAMES) {
+                let maker = text(s, toks[k]) == room
+                let scoped = k > from && (follows(toks, k, ':') || follows(toks, k, '~'))
+                let listed = k > from && (follows(toks, k, ',') || follows(toks, k, '('))
+                if maker || scoped || (bare && k == from) || (k > from && !listed) {
+                    // The first one wins, unless it looks like a macro: `API(x) int f(int)`.
+                    let better = if name is .Some(old) { is_caps(s, toks[old]) && !is_caps(s, toks[k]) } else { true }
+                    if better { name = .Some(k) }
+                }
+            }
+        }
+        j = skip_group(toks, j)
+    }
+    name
+}
+
+priv fn brace_defs(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec) -> Vec<Def> {
+    let defs: Vec<Def> = []
+    let rooms: Vec<Room> = []
+    let i: u64 = 0
+    let c_like = lang is .C || lang is .Cpp
+    while i < toks.len() {
+        if is_punct(toks, i, '}') {
+            if rooms.len() > 0 { rooms.truncate(rooms.len() - 1) }
+            i += 1
+            continue
+        }
+        if is_punct(toks, i, ';') { i += 1; continue }
+        if is_punct(toks, i, '#') {
+            i += 1
+            while i < toks.len() && !toks[i].first { i += 1 }
+            continue
+        }
+        let inner = rooms.len() > 0
+        let scope: Scope = if inner { rooms[rooms.len() - 1].scope } else { .Module }
+        if scope is .Other { i = skip_body(toks, i); continue }
+        let from = skip_prefix(s, toks, i)
+        let end = statement_end(s, toks, from)
+        let opens = is_punct(toks, end, '{')
+        let open_scope: Scope = .Other
+        let open_name = ""
+        let depth: u64 = 0
+        for r in rooms { if r.scope is .Class { depth += 1 } }
+        // The first type keyword before any parameter list.
+        let kw = from
+        while kw < end && !in_list(s, toks, kw, sp.types) && !in_list(s, toks, kw, sp.boxes) && !is_punct(toks, kw, '(') {
+            kw = if is_punct(toks, kw, '<') { skip_angles(toks, kw) } else { kw + 1 }
+        }
+        let room: str = if inner { rooms[rooms.len() - 1].name.clone() } else { "" }
+        let is_type = kw < end && in_list(s, toks, kw, sp.types)
+        // `bare` allows a C++ test macro, such as `TEST(Suite, Name) {`.
+        let call = function_name(s, toks, from, end, room, c_like && opens && scope is .Module)
+        if kw < end && in_list(s, toks, kw, sp.boxes) || (is_word_at(s, toks, from, "extern") && opens && end == from + 2) {
+            open_scope = .Module
+        } else if is_type && (opens || !c_like) && !(c_like && call is .Some(_)) {
+            let name: Option<u64> = .None
+            let j = kw + 1
+            while j < end && !is_punct(toks, j, '(') {
+                if is_punct(toks, j, ':') && !is_punct(toks, j + 1, ':') && !follows(toks, j, ':') { break }
+                if is_punct(toks, j, '<') { j = skip_angles(toks, j); continue }
+                if is_group_open(toks, j) { j = skip_group(toks, j); continue }
+                if is_ident(toks, j) && !in_list(s, toks, j, " final class struct ") {
+                    if name is .None || c_like { name = .Some(j) }
+                }
+                j += 1
+            }
+            open_scope = if word_is(s, toks[kw], "enum") && c_like { .Other } else { .Class }
+            if name is .Some(n) {
+                let d = define(s, toks, n, from, end, sp.group)
+                open_name = d.name.clone()
+                d.depth = depth
+                d.top = depth == 0
+                d.hidden = has_private(s, toks, from, kw)
+                defs.push(move d)
+            }
+        } else if call is .Some(n) {
+            // `=` ends C# and Dart `=> value`, and C++ `= default`.
+            let short = is_punct(toks, end, '=') && (is_punct(toks, end + 1, '>') || (c_like && follows(toks, end, ')')))
+            let bodiless = !c_like && is_punct(toks, end, ';')
+            let header = c_like && is_punct(toks, end, ';') && scope is .Class
+            if opens || short || bodiless || header {
+                let d = define(s, toks, n, from, end, sp.group)
+                d.depth = depth
+                d.top = depth == 0 && !is_punct(toks, n - (if n > 0 { 1 } else { 0 }), ':')
+                d.hidden = has_private(s, toks, from, n)
+                defs.push(move d)
+            }
+        }
+        if opens {
+            rooms.push(Room { scope: open_scope, name: open_name })
+            i = end + 1
+        } else if is_punct(toks, end, '=') {
+            // Skip the value, braces included.
+            let j = end
+            while j < toks.len() && !is_punct(toks, j, ';') && !is_punct(toks, j, '}') {
+                j = if is_group_open(toks, j) || is_punct(toks, j, '{') { skip_group(toks, j) } else { j + 1 }
+            }
+            i = j
+        } else {
+            i = if end > i { end } else { i + 1 }
+        }
+    }
+    defs
+}
+
+/// From inside a body, the index of the `}` that closes it.
+priv fn skip_body(toks: Vec<Tok>, i: u64) -> u64 {
+    let depth: u64 = 0
+    let j = i
+    while j < toks.len() {
+        if is_punct(toks, j, '{') { depth += 1 }
+        if is_punct(toks, j, '}') {
+            if depth == 0 { return j }
+            depth -= 1
+        }
+        j += 1
+    }
+    j
+}
+
+priv fn has_private(s: [u8], toks: Vec<Tok>, from: u64, to: u64) -> bool {
+    for j in from..to { if word_is(s, toks[j], "private") { return true } }
+    false
+}
