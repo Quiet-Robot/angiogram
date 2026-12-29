@@ -1,3 +1,5 @@
+# Lists the definitions Python's ast finds, as path:line:name, to compare with `blood-map --tags`.
+# Usage: git -C repo ls-files '*.py' | python python_defs.py repo
 import ast,sys,os,warnings
 warnings.simplefilter("ignore")
 root=sys.argv[1]

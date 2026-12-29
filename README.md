@@ -8,14 +8,28 @@ Prints a short outline of any codebase for an AI coding agent: the most used fil
 
 This is an independent project. It is not made, endorsed by or affiliated with Anomaly, the makers of Blood.
 
+## Install
+
+Needs Clang 16 or newer, and Linux (x86-64 or arm64) or macOS 15 on Apple Silicon. Only Linux x86-64 has been tested.
+
 ```sh
+curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26
+export PATH="$HOME/.blood/bin:$PATH"
+
+git clone https://github.com/Quiet-Robot/blood-map
+cd blood-map
 blood build -o blood-map
+```
+
+The build downloads one package, Blood's own `walk`, at the version fixed in `package.lock`. With another version of Blood installed, `blood` offers to download 0.0.26.
+
+## Use
+
+```sh
 ./blood-map path/to/project             # about 4,000 tokens
 ./blood-map path/to/project -t 1000     # smaller
 ./blood-map path/to/project --tags      # every definition as path:line:name
 ```
-
-Building needs Blood 0.0.26 and Clang 16 or newer.
 
 ```
 # 2 of 710 source files, most used first. Numbers are lines.

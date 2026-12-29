@@ -1,3 +1,5 @@
+// Lists the definitions the TypeScript compiler finds, as path:line:name, to compare with `blood-map --tags`.
+// Usage: git -C repo ls-files '*.ts' '*.tsx' '*.js' | node script_defs.js repo   (needs the typescript 5 package)
 const ts=require('typescript'),fs=require('fs'),path=require('path');const root=process.argv[2];
 const fn=x=>x&&(ts.isArrowFunction(x)||ts.isFunctionExpression(x));
 for(const rel of fs.readFileSync(0,'utf8').trim().split('\n')){
