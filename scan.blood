@@ -1,5 +1,5 @@
 /// Finds definitions and the identifiers a file mentions.
-namespace blood_map
+namespace angiogram
 
 /// `depth` is 0 for a top-level definition and counts enclosing classes or namespaces otherwise.
 pub struct Def {

@@ -1,4 +1,4 @@
-# Lists the definitions tree-sitter finds, as path:line:name, to compare with `blood-map --tags`.
+# Lists the definitions tree-sitter finds, as path:line:name, to compare with `angiogram --tags`.
 # Usage: git -C repo ls-files | python tree_sitter_defs.py repo go   (needs tree-sitter-language-pack)
 import sys,os
 import tree_sitter_language_pack as T

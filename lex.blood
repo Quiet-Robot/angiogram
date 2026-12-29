@@ -1,7 +1,7 @@
 /// One small tokenizer for every language. It keeps just enough
 /// (identifiers, brackets, line starts) to find definitions, and never fails: a construct it
 /// misreads ends at the next newline.
-namespace blood_map
+namespace angiogram
 
 @derive(Copy, Eq, Show)
 pub enum Kind { Ident, Punct, Text }

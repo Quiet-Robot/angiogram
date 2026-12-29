@@ -1,6 +1,6 @@
 /// What the scanners need to know about each language. To add one: add a `Lang`, its extensions in
 /// `lang_of`, and a `Spec`. Languages without a `Spec` of their own use `Lang.Other`.
-namespace blood_map
+namespace angiogram
 
 @derive(Copy, Eq, Show)
 pub enum Lang {

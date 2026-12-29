@@ -1,5 +1,5 @@
-/// `blood-map [PATH]`: a compact outline of any codebase for an AI coding agent.
-namespace blood_map
+/// `angiogram [PATH]`: a compact outline of any codebase for an AI coding agent.
+namespace angiogram
 
 @derive(cli.Command)
 priv struct Cli {
@@ -186,10 +186,10 @@ priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, st
 pub fn main() -> u8 needs { std.sys.Env } {
     provide { std.sys.SystemFs, std.sys.SystemStdio, std.os.Libc, std.tasks.PoolTasks } {
         try {
-            let c = cli.parse_versioned<Cli>("blood-map", "0.2.0", std.os.args())?
+            let c = cli.parse_versioned<Cli>("angiogram", "0.2.0", std.os.args())?
             run(c)?
         } catch {
-            std.sys.IoError { .. } => { std.sys.Stdio.eprintln("blood-map: cannot read that folder"); 1 },
+            std.sys.IoError { .. } => { std.sys.Stdio.eprintln("angiogram: cannot read that folder"); 1 },
             u => cli.report(u),
         }
     }

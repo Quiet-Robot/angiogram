@@ -1,4 +1,4 @@
-namespace blood_map
+namespace angiogram
 
 priv fn outline(src: str, lang: Lang) -> str {
     let out = ""

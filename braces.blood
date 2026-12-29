@@ -1,5 +1,5 @@
 /// Definitions in the C family, where a function has no keyword and only braces show its body.
-namespace blood_map
+namespace angiogram
 
 priv struct Room { scope: Scope, name: str }
 

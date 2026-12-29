@@ -1,8 +1,10 @@
-<img src="assets/header.svg" alt="blood-map: an outline of any codebase, for AI coding agents" width="100%">
+<img src="assets/header.svg" alt="angiogram: an outline of any codebase, for AI coding agents" width="100%">
 
 [![written in Blood](assets/badge.svg)](https://github.com/anomalyco/blood)
 
 Prints a short outline of any codebase for an AI coding agent: the most used files first, with their main functions, classes and types, and which files use which.
+
+An angiogram is a picture of blood vessels. This one shows how the parts of a codebase connect.
 
 **Experimental.** Written in [Blood](https://github.com/anomalyco/blood) 0.0.26. Blood is early pre-alpha and changes without backward compatibility, so a later version may not build this.
 
@@ -16,9 +18,9 @@ Needs Clang 16 or newer, and Linux (x86-64 or arm64) or macOS 15 on Apple Silico
 curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26
 export PATH="$HOME/.blood/bin:$PATH"
 
-git clone https://github.com/Quiet-Robot/blood-map
-cd blood-map
-blood build -o blood-map
+git clone https://github.com/Quiet-Robot/angiogram
+cd angiogram
+blood build -o angiogram
 ```
 
 The build downloads one package, Blood's own `walk`, at the version fixed in `package.lock`. With another version of Blood installed, `blood` offers to download 0.0.26.
@@ -26,9 +28,9 @@ The build downloads one package, Blood's own `walk`, at the version fixed in `pa
 ## Use
 
 ```sh
-./blood-map path/to/project             # about 4,000 tokens
-./blood-map path/to/project -t 1000     # smaller
-./blood-map path/to/project --tags      # every definition as path:line:name
+./angiogram path/to/project             # about 4,000 tokens
+./angiogram path/to/project -t 1000     # smaller
+./angiogram path/to/project --tags      # every definition as path:line:name
 ```
 
 ```
@@ -65,7 +67,7 @@ Scripts inside Vue and Svelte files are read as TypeScript. A project with no de
 
 ## Accuracy
 
-Checked with Blood 0.0.26 on Linux x86-64, at the December 29, 2026 versions of these repositories. "Found" is the share of the parser's definitions that blood-map lists. "Agreed" is the share of blood-map's definitions that the parser lists too.
+Checked with Blood 0.0.26 on Linux x86-64, at the December 29, 2026 versions of these repositories. "Found" is the share of the parser's definitions that angiogram lists. "Agreed" is the share of angiogram's definitions that the parser lists too.
 
 | Repository | Definitions | Found | Agreed |
 |---|---:|---:|---:|

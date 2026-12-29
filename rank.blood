@@ -1,5 +1,5 @@
 /// Links files by the names they share and ranks them with PageRank.
-namespace blood_map
+namespace angiogram
 
 @derive(Copy)
 pub struct Link { pub to: u64, pub weight: f64 }

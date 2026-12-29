@@ -1,6 +1,6 @@
 /// Definitions in languages where a keyword at the start of a line opens each one, such as Go, Rust
 /// or Ruby. Indentation says what is inside what, so the code has to be formatted normally.
-namespace blood_map
+namespace angiogram
 
 @derive(Copy, Eq)
 priv enum Holds { Types, Space, Body }

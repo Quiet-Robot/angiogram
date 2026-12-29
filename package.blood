@@ -1,7 +1,7 @@
 Package {
-    name: "blood-map"
+    name: "angiogram"
     version: "0.2.0"
-    entry: "blood_map.main"
+    entry: "angiogram.main"
     ffi: Ffi {}
     deps: [Dep { name: "walk", source: .Blood, caps: [.Env, .Fs], allow_ffi: true }]
     toolchain: "0.0.26"
