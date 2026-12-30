@@ -103,7 +103,10 @@ priv fn import_words(s: [u8], toks: Vec<Tok>, lang: Lang, group: u64) -> Vec<u64
             if t.first && word_is(s, t, "import") {
                 let k = i + 1
                 while k < toks.len() && !(toks[k].kind is .Text) && !is_punct(toks, k, ';') && !is_punct(toks, k, '(') {
-                    if is_ident(toks, k) { out.push(name_key(s[toks[k].start..toks[k].end], group)) }
+                    // `from` and the `type` of `import type` are syntax, not imported names.
+                    let syntax = (word_is(s, toks[k], "from") && k + 1 < toks.len() && toks[k + 1].kind is .Text)
+                        || (k == i + 1 && word_is(s, toks[k], "type") && !is_word_at(s, toks, k + 1, "from"))
+                    if is_ident(toks, k) && !syntax { out.push(name_key(s[toks[k].start..toks[k].end], group)) }
                     k += 1
                 }
             }

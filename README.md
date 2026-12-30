@@ -63,7 +63,7 @@ Scripts inside Vue and Svelte files are read as TypeScript. A project with no de
 - Follows `.gitignore` and skips hidden folders, binary files and files over 1 MB.
 - A small tokenizer finds definitions. It is not a full parser.
 - File A uses file B when A mentions a name B defines and also imports that name, B's module or B's folder. Languages that see their own folder without importing it, such as Go and Java, link there too.
-- Files are ranked with PageRank over those links.
+- Files are ranked with PageRank over those links. Tests and vendored code (`third_party`, `vendor`, `upstream`) are listed after everything else.
 
 ## Accuracy
 

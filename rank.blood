@@ -100,6 +100,18 @@ pub fn link(files: Vec<Source>) -> Graph {
     Graph { uses, users, rank, mentions }
 }
 
+const ASIDE_DIRS: str = " test tests __tests__ spec specs e2e fixtures testdata test-live third_party third-party vendor upstream "
+
+/// Whether a path looks like a test or a copy of someone else's code, which the map lists after the project's own.
+pub fn is_aside(path: str) -> bool {
+    let parts = path.split("/")
+    for i in 0..parts.len() - 1 { if has_word(ASIDE_DIRS, parts[i]) { return true } }
+    let name = parts[parts.len() - 1]
+    let stem = name.split(".")[0]
+    name.contains(".test.") || name.contains(".spec.") || name.starts_with("test_") || name == "conftest.py"
+        || stem.ends_with("_test") || stem.ends_with("_spec") || stem.ends_with("Test") || stem.ends_with("Tests")
+}
+
 priv fn page_rank(uses: Vec<Vec<Link>>) -> Vec<f64> {
     let n = uses.len()
     if n == 0 { return [] }
