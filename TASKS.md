@@ -19,7 +19,3 @@ Each task stands alone. A task is done when `blood check`, `blood lint` and `blo
 
 8. **C headers.** When a file includes `linux/string.h`, prefer the file at that path over other files named `string`. Done when `arch/csky/lib/string.c` is no longer near the top for the Linux kernel.
 9. **Re-exported names.** Follow `export * from` in TypeScript and imports in Python's `__init__.py` to the file that defines the name.
-
-## Platforms
-
-10. **macOS and Linux arm64.** Build, run the tests and compare the output with Linux x86-64.

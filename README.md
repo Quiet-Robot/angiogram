@@ -130,7 +130,7 @@ On 4 cores: Django 0.1 s, VS Code (16,181 files) 1.3 s, the Linux kernel (78,282
 
 - Whether the map helps an agent finish a task or saves tokens.
 - Whether the ranking puts the right files first. It has only been looked over.
-- macOS, Linux arm64 and Windows.
+- Windows. Linux (x86-64 and arm64) and macOS on Apple Silicon are built and tested on every change, and find the same definitions in this repository.
 
 ## Known limits
 
