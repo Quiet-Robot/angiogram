@@ -23,7 +23,7 @@ cd angiogram
 blood build -o angiogram
 ```
 
-The build downloads one package, Blood's own `walk`, at the version fixed in `package.lock`. With another version of Blood installed, `blood` offers to download 0.0.26.
+The build downloads two packages from Blood's own repository, `walk` and the `git.config` it depends on, at the versions fixed in `package.lock`. With another version of Blood installed, `blood` offers to download 0.0.26.
 
 ## Use
 
