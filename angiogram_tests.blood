@@ -112,6 +112,57 @@ test "a file uses another only when it imports the name or its module" {
     assert render(files, g, 0, false) == "# 1 of 3 source files, most used first. Numbers are lines.\npkg/db.py (used by 1)\n  1: def connect()\n"
 }
 
+/// Which of the names `from` and `type`, each defined in a file of its own, a module with this line uses.
+priv fn words_used(line: str) -> str {
+    let files: Vec<Source> = [
+        scan("one.ts", "export function from() {}\n", .Script),
+        scan("two.ts", "export function type() {}\n", .Script),
+        scan("main.ts", line, .Script),
+    ]
+    let g = link(files)
+    let out = ""
+    for i in 0..2u64 { if g.users[i] > 0 { out.push(if i == 0 { "from " } else { "type " }) } }
+    out
+}
+
+test "TypeScript: `from` and `type` as import syntax are not imported names" {
+    for line in [
+        "import x from './y'", "import * as x from './y'", "import { x } from './y'", "import './y'",
+        "import type { T } from './y'", "import type T from './y'", "import type * as T from './y'",
+        "import { type T, run } from './y'", "import { run, type T as U } from './y'",
+        "import { type as } from './y'", "import { type as as x } from './y'", "import type as from './y'",
+        "export { x } from './y'", "export * from './y'", "export type { T } from './y'",
+    ] {
+        assert "$line: ${words_used(line)}" == "$line: "
+    }
+}
+
+test "TypeScript: `from` and `type` stay names where they are imported" {
+    for line in [
+        "import { from } from 'rxjs'", "import from from './y'", "import from, { x } from './y'",
+        "import { a as from } from './y'", "import { from as a } from './y'", "import * as from from './y'",
+        "import type from from './y'", "import { type from } from './y'", "import from = require('./y')",
+    ] {
+        assert "$line: ${words_used(line)}" == "$line: from "
+    }
+    for line in [
+        "import type from './y'", "import type, { x } from './y'", "import { type } from './y'",
+        "import { type, run } from './y'", "import { a as type } from './y'", "import { type as a } from './y'",
+        "import { type as as } from './y'", "import { type type } from './y'", "import * as type from './y'",
+        "import type = require('./y')",
+    ] {
+        assert "$line: ${words_used(line)}" == "$line: type "
+    }
+    assert words_used("import { type as from } from './y'") == "from type "
+}
+
+test "TypeScript: a re-export links to its module" {
+    for line in ["export { run } from './y'", "export * from './y'", "import { run } from './y'"] {
+        let files: Vec<Source> = [scan("y.ts", "export function run() {}\n", .Script), scan("main.ts", "${line}\nrun()\n", .Script)]
+        assert link(files).users[0] == 1
+    }
+}
+
 test "module names" {
     assert stem_of("src/flask/__init__.py") == "flask"
     assert stem_of("core/util.test.ts") == "util"

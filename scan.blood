@@ -65,6 +65,20 @@ priv fn add_path(s: [u8], t: Tok, mut out: Vec<u64>, group: u64) {
 
 const IMPORTS: str = " import use using include require require_relative require_once include_once load alias from open mod source part export extern "
 
+/// Whether token `k` is the `from` before a module path.
+priv fn before_path(s: [u8], toks: Vec<Tok>, k: u64) -> bool {
+    is_word_at(s, toks, k, "from") && k + 1 < toks.len() && toks[k + 1].kind is .Text
+}
+
+/// Whether the `from` or `type` at `k` in a script's import is syntax rather than an imported name.
+priv fn import_syntax(s: [u8], toks: Vec<Tok>, k: u64) -> bool {
+    if !is_word_at(s, toks, k, "type") { return before_path(s, toks, k) }
+    // `type` is a name when its own entry ends here, or after `as` and one more name.
+    let last = if is_word_at(s, toks, k + 1, "as") && is_ident(toks, k + 2) { k + 3 } else { k + 1 }
+    let ends = is_punct(toks, last, ',') || is_punct(toks, last, '}') || is_punct(toks, last, '=')
+    !ends && !before_path(s, toks, k + 1)
+}
+
 priv fn import_words(s: [u8], toks: Vec<Tok>, lang: Lang, group: u64) -> Vec<u64> {
     let out: Vec<u64> = []
     let i: u64 = 0
@@ -103,7 +117,7 @@ priv fn import_words(s: [u8], toks: Vec<Tok>, lang: Lang, group: u64) -> Vec<u64
             if t.first && word_is(s, t, "import") {
                 let k = i + 1
                 while k < toks.len() && !(toks[k].kind is .Text) && !is_punct(toks, k, ';') && !is_punct(toks, k, '(') {
-                    if is_ident(toks, k) { out.push(name_key(s[toks[k].start..toks[k].end], group)) }
+                    if is_ident(toks, k) && !import_syntax(s, toks, k) { out.push(name_key(s[toks[k].start..toks[k].end], group)) }
                     k += 1
                 }
             }
