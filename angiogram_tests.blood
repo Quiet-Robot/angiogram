@@ -129,3 +129,24 @@ test "any input ends without a trap" (seed: u64, mut random: std.Tape) {
         assert scan(path, src, lang).defs.len() <= src.len()
     }
 }
+
+test "American spelling in every file" {
+    // Escaped, so that this file passes its own check.
+    let british = ["colo\u{75}r", "gr\u{65}y", "licen\u{63}e", "behavio\u{75}r", "favo\u{75}r", "neighbo\u{75}r", "hono\u{75}r", "cent\u{72}e", "initiali\u{73}", "organi\u{73}", "recogni\u{73}", "normali\u{73}", "cancel\u{6c}ed", "label\u{6c}ed", "art\u{65}fact"]
+    provide { std.sys.SystemFs } {
+        let paths: Vec<str> = ["README.md", "TASKS.md", "LICENSE", "package.blood"]
+        for dir in [".", "check", "assets"] {
+            for entry in std.sys.Fs.list(dir)? {
+                let name = entry.name.clone()
+                if name.ends_with(".blood") || dir != "." { paths.push("$dir/$name") }
+            }
+        }
+        for path in paths {
+            let text = std.sys.Fs.read_text(path)?.lower()
+            for word in british {
+                if text.contains(word) { dbg("$path: $word") }
+                assert !text.contains(word)
+            }
+        }
+    }
+}
