@@ -1,0 +1,27 @@
+namespace angiogram
+
+priv fn has_escape(text: str) -> bool {
+    for i in 0..text.len() { if text.byte(i) == 27 { return true } }
+    false
+}
+
+test "the intro screen has no escape codes without color, and has them with it" {
+    assert !has_escape(intro(false, "1.0.0"))
+    assert has_escape(intro(true, "1.0.0"))
+}
+
+test "only the colored map has the theme" {
+    let src = "import b\ndef first(): pass\n"
+    let other = "def second(): pass\n"
+    let files: Vec<Source> = [scan("a.py", std.bytes.of_str(src).view_of(), .Python), scan("b.py", std.bytes.of_str(other).view_of(), .Python)]
+    let g = link(files)
+    let plain = render(files, g, 0, false)
+    assert !has_escape(plain)
+    assert plain.starts_with("# 2 of 2 source files, most used first. Numbers are lines.\n")
+    assert has_escape(render(files, g, 0, true))
+}
+
+test "a file's bar is as long as its share of the most used file's users" {
+    assert meter(4, 4) != meter(1, 4)
+    assert meter(1, 100) != meter(0, 100)
+}

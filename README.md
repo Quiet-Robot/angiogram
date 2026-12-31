@@ -12,7 +12,15 @@ This is an independent project. It is not made, endorsed by or affiliated with A
 
 ## Install
 
-Needs Clang 16 or newer, and Linux (x86-64 or arm64) or macOS 15 on Apple Silicon. Only Linux x86-64 has been tested.
+```sh
+curl -fsSL https://raw.githubusercontent.com/Quiet-Robot/angiogram/main/install.sh | sh
+```
+
+This puts the latest release in `~/.local/bin`, after checking its checksum. There are binaries for Linux (x86-64 and arm64, glibc 2.34 or newer, such as Ubuntu 22.04) and macOS on Apple Silicon. You can also download them from [Releases](https://github.com/Quiet-Robot/angiogram/releases).
+
+### Build from source
+
+Needs Clang 16 or newer.
 
 ```sh
 curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26
@@ -28,9 +36,10 @@ The build downloads two packages from Blood's own repository, `walk` and the `gi
 ## Use
 
 ```sh
-./angiogram path/to/project             # about 4,000 tokens
-./angiogram path/to/project -t 1000     # smaller
-./angiogram path/to/project --tags      # every definition as path:line:name
+angiogram path/to/project             # about 4,000 tokens
+angiogram path/to/project -t 1000     # smaller
+angiogram path/to/project --focus "password reset emails arrive twice"
+angiogram path/to/project --tags      # every definition as path:line:name
 ```
 
 ```
@@ -43,17 +52,11 @@ caddy.go (used by 204)
   104: func Run(cfg *Config) error
 ```
 
+`--focus` takes the task in plain words and lists the files closest to it first. Each file shows fewer definitions, so that more files fit, and those that match the task come first. It works with `--json` too, but not with `--tags` or `--tests`.
+
+`angiogram` on its own in a terminal shows an intro screen; `--intro` shows it anywhere. To a pipe or an agent, `angiogram` on its own still prints the map of the current folder.
+
 Colors show only in a terminal. Output sent to a file, a pipe or an agent is plain text. `--color always` or `never` and `NO_COLOR` override that.
-
-## Tell your agent
-
-Copy into `AGENTS.md` or `CLAUDE.md`, with `angiogram` on the agent's `PATH`:
-
-```markdown
-- At the start of work in a code base you don't know, run `angiogram .` for an outline.
-- To find where a name is defined, run `angiogram . --tags | grep ':NAME$'` (prints `path:line:name`).
-- The outline is a guess, not a parser's answer: check it in the files.
-```
 
 ## Tests a change affects
 
@@ -143,7 +146,7 @@ Errors are one line on standard error, with the same exit codes: `{"version":1,"
 {"mcpServers":{"angiogram":{"command":"/path/to/angiogram","args":["mcp","/path/to/project"]}}}
 ```
 
-Its tools are `outline` (`path`, `tokens`), `find` (`name`: its definitions, the files that use it, which can be the defining file itself, and those that say the name but have no link that shows which one they mean) and `tests` (`files`). It follows version 2026-07-28, and also answers the older handshake of 2025-11-25 and 2025-06-18.
+Its tools are `outline` (`path`, `tokens`, `focus`), `find` (`name`: its definitions, the files that use it, which can be the defining file itself, and those that say the name but have no link that shows which one they mean) and `tests` (`files`). It follows version 2026-07-28, and also answers the older handshake of 2025-11-25 and 2025-06-18.
 
 - It only reads, and only that folder: paths and links that lead out are refused. Ignore files above the folder, `.git/info/exclude` and ignore files that are links don't count, so serve the top folder of a repository.
 - A request can have 256 KiB, an answer 512 KiB, and a call 20 seconds. `find` and `tests` stop near 4,000 tokens and say how much is left out. Each call reads the project again.
@@ -151,6 +154,29 @@ Its tools are `outline` (`path`, `tokens`), `find` (`name`: its definitions, the
 - To map a folder that is called `mcp`, write `./mcp`.
 
 `python3 check/mcp_server.py ./angiogram` tests the server as a program, on Linux.
+
+## Give it to your agent
+
+Any agent that can run commands can use it. Add this to the project's `AGENTS.md` or `CLAUDE.md`:
+
+```markdown
+Before exploring this codebase, run `angiogram . -t 2000 --focus "<your task>"` to see where to start.
+To find where something is defined, search the output of `angiogram . --tags`.
+```
+
+An agent that speaks MCP can ask Angiogram directly instead: see [JSON and MCP](#json-and-mcp).
+
+In Claude Code, a hook can instead put the map into context when a session starts. Add this to `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "angiogram \"$CLAUDE_PROJECT_DIR\" -t 2000" }] }
+    ]
+  }
+}
+```
 
 ## Cache
 
@@ -204,7 +230,8 @@ Scripts inside Vue and Svelte files are read as TypeScript. A project with no de
 - Follows `.gitignore` and skips hidden folders, binary files and files over 1 MB.
 - A small tokenizer finds definitions. It is not a full parser.
 - File A uses file B when A mentions a name B defines and also imports that name, B's module or B's folder. Languages that see their own folder without importing it, such as Go and Java, link there too.
-- Files are ranked with PageRank over those links.
+- Files are ranked with PageRank over those links. Tests and vendored code (`third_party`, `vendor`, `upstream`) are listed after everything else.
+- `--focus` scores each file by the task's words (BM25) in its text, path and definitions. A file that uses or is used by a close one moves up too, and tests and vendored code count half. Files that don't match keep their usual order behind the rest. No model or network is involved.
 
 ## Accuracy
 
@@ -234,6 +261,20 @@ Checked with Blood 0.0.26 on Linux x86-64, at the December 29, 2026 versions of 
 
 Python was compared with `ast`, TypeScript with the TypeScript 5 compiler and the rest with tree-sitter. Definitions inside functions and anonymous classes are left out for the tree-sitter languages.
 
+## How well `--focus` works
+
+For 60 recent commits in each project, the map was made from the code before the commit, at 2,000 tokens, with the commit's subject as the task. The table shows how often the map listed at least one of the files the commit edited. These five projects were not used to tune the ranking.
+
+| Repository | Without `--focus` | With it |
+|---|---:|---:|
+| Django | 0% | 95% |
+| Gin | 70% | 100% |
+| Requests | 83% | 87% |
+| Tokio | 7% | 95% |
+| Vue core | 10% | 93% |
+
+A plain keyword count in the same short format reached 75% to 100% (86% on average, against 94% for `--focus`). A commit subject is written after the work, so it names things more exactly than a request often does. `check/focus.py` repeats the first two columns.
+
 ## Speed
 
 On 4 cores: Django 0.1 s, VS Code (16,181 files) 1.3 s, the Linux kernel (78,282 files) 6 s.
@@ -241,8 +282,9 @@ On 4 cores: Django 0.1 s, VS Code (16,181 files) 1.3 s, the Linux kernel (78,282
 ## What isn't tested
 
 - Whether the map helps an agent finish a task or saves tokens.
-- Whether the ranking puts the right files first. It has only been looked over.
-- macOS, Linux arm64 and Windows.
+- Whether the ranking without `--focus` puts the right files first. It has only been looked over.
+- `--focus` with a vague task, or one in a language other than the code's. It matches words, not meaning.
+- Windows. Linux (x86-64 and arm64) and macOS on Apple Silicon are built and tested on every change, and find the same definitions in this repository.
 
 ## Known limits
 
@@ -263,4 +305,4 @@ Most languages are one entry in `langs.blood`: extensions, comment and string st
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The built program also contains code from Blood: see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
