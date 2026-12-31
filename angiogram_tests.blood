@@ -114,6 +114,28 @@ test "a file uses another only when it imports the name or its module" {
     assert render(files, g, 0, false) == "# 1 of 3 source files, most used first. Numbers are lines.\npkg/db.py (used by 1)\n  1: def connect()\n"
 }
 
+test "the from of an import is not an imported name" {
+    let files: Vec<Source> = [
+        scan("core.js", "export function run() {}\n", .Script),
+        scan("other.js", "function from(x) {}\nfunction type(x) {}\n", .Script),
+        scan("a.js", "import { run } from './core.js'\nimport type { T } from './core.js'\nrun()\n", .Script),
+    ]
+    let g = link(files)
+    assert g.users[0] == 1 && g.users[1] == 0
+}
+
+test "tests and vendored code come after the project's own files" {
+    assert is_aside("web/test/db.ts") && is_aside("a/b.test.ts") && is_aside("pkg/db_test.go") && is_aside("test_app.py")
+    assert !is_aside("src/contest.py") && !is_aside("latest.go") && !is_aside("src/testing.rs")
+    assert is_aside("third_party/x/lib.rs") && is_aside("a/vendor/b.ts")
+    let files: Vec<Source> = [
+        scan("db.py", "def connect(): pass\n", .Python),
+        scan("tests/help.py", "def make_app(): pass\n", .Python),
+        scan("tests/one.py", "from help import make_app\nmake_app()\n", .Python),
+    ]
+    assert render(files, link(files), 0, false).find("db.py")? < render(files, link(files), 0, false).find("tests/help.py")?
+}
+
 /// Which of the names `from` and `type`, each defined in a file of its own, a module with this line uses.
 priv fn words_used(line: str) -> str {
     let files: Vec<Source> = [
@@ -189,7 +211,8 @@ test "American spelling in every file" {
         for dir in [".", "check", "assets"] {
             for entry in std.sys.Fs.list(dir)? {
                 let name = entry.name.clone()
-                if name.ends_with(".blood") || dir != "." { paths.push("$dir/$name") }
+                // assets also holds pictures, which are not text.
+                if name.ends_with(".blood") || name.ends_with(".py") || name.ends_with(".md") { paths.push("$dir/$name") }
             }
         }
         for path in paths {

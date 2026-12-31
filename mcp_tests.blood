@@ -4,7 +4,7 @@ namespace angiogram
 priv layer Calls.Echo: Calls {
     fn run(c: Call) -> Reply {
         match c {
-            .Outline { path, tokens } => Reply { text: "outline $path $tokens", failed: false },
+            .Outline { path, tokens, focus } => Reply { text: "outline $path $tokens${if focus == "" { "" } else { " $focus" }}", failed: false },
             .Find { name } => Reply { text: "find $name", failed: name == "fail" },
             .Tests { files } => Reply { text: "tests ${std.text.join(files, ",")}", failed: false },
         }
@@ -72,6 +72,7 @@ test "MCP tools: listed and called with a handshake and without one" {
     assert new("tools/call", call).starts_with("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"find alpha\"}],\"isError\":false,\"_meta\":")
     assert old("tools/call", "\"name\":\"outline\"").contains("\"text\":\"outline  4000\"")
     assert old("tools/call", "\"name\":\"outline\",\"arguments\":{\"path\":\"a b\",\"tokens\":20000}").contains("\"text\":\"outline a b 20000\"")
+    assert old("tools/call", "\"name\":\"outline\",\"arguments\":{\"focus\":\"two receipts\"}").contains(" 4000 two receipts\"")
     assert old("tools/call", "\"name\":\"tests\",\"arguments\":{\"files\":[\"a\",\"b\"]}").contains("\"text\":\"tests a,b\"")
     assert old("tools/call", "\"name\":\"find\",\"arguments\":{\"name\":\"fail\"}").contains("\"isError\":true")
 }
