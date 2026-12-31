@@ -37,6 +37,8 @@ pub struct Spec {
     pub semi: bool = false
     /// Files see each other's names without importing them.
     pub open: bool = false
+    /// The links between its files are good enough to follow a change. If not, `--tests` can't tell.
+    pub links: bool = false
     pub types: str = " "
     pub funcs: str = " "
     /// Blocks that hold definitions and are not worth listing, such as `impl`.
@@ -107,56 +109,56 @@ const JAVA_MODS: str = " public private protected static final abstract native s
 
 pub fn spec(lang: Lang) -> Spec {
     match lang {
-        .Python => Spec { title: "Python", group: 1, shape: .Own, exact: true, slash: false, hash: true, quote: .Text, triple: true },
-        .Script => Spec { title: "TypeScript/JavaScript", group: 2, shape: .Own, exact: true, quote: .Text },
-        .C => Spec { title: "C", group: 3, shape: .Braces, macros: true, types: " struct union enum ", boxes: " namespace " },
-        .Cpp => Spec { title: "C++", group: 3, shape: .Braces, macros: true, types: " struct union enum class ", boxes: " namespace " },
+        .Python => Spec { title: "Python", group: 1, links: true, shape: .Own, exact: true, slash: false, hash: true, quote: .Text, triple: true },
+        .Script => Spec { title: "TypeScript/JavaScript", group: 2, links: true, shape: .Own, exact: true, quote: .Text },
+        .C => Spec { title: "C", group: 3, links: true, shape: .Braces, macros: true, types: " struct union enum ", boxes: " namespace " },
+        .Cpp => Spec { title: "C++", group: 3, links: true, shape: .Braces, macros: true, types: " struct union enum class ", boxes: " namespace " },
         .Java => Spec {
-            title: "Java", group: 4, exact: true, shape: .Braces, triple: true,
+            title: "Java", group: 4, links: true, exact: true, shape: .Braces, triple: true,
             types: " class interface enum record ", mods: JAVA_MODS.clone(),
         },
         .CSharp => Spec {
-            title: "C#", group: 5, exact: true, shape: .Braces, triple: true, macros: true, open: true,
+            title: "C#", group: 5, links: true, exact: true, shape: .Braces, triple: true, macros: true, open: true,
             types: " class interface struct enum record ", boxes: " namespace ",
         },
         .Dart => Spec {
-            title: "Dart", group: 6, shape: .Braces, triple: true, quote: .Text,
+            title: "Dart", group: 6, links: true, shape: .Braces, triple: true, quote: .Text,
             types: " class mixin extension enum ",
         },
-        .Go => Spec { title: "Go", group: 7, exact: true, types: " type ", funcs: " func " },
+        .Go => Spec { title: "Go", group: 7, links: true, exact: true, types: " type ", funcs: " func " },
         .Rust => Spec {
-            title: "Rust", group: 8, exact: true, long: true, semi: true, types: " struct enum trait type union mod macro_rules ",
+            title: "Rust", group: 8, links: true, exact: true, long: true, semi: true, types: " struct enum trait type union mod macro_rules ",
             funcs: " fn ", boxes: " impl ", mods: " pub async const unsafe extern default ",
         },
         .Ruby => Spec {
-            title: "Ruby", group: 9, exact: true, slash: false, hash: true, quote: .Text, open: true,
+            title: "Ruby", group: 9, links: true, exact: true, slash: false, hash: true, quote: .Text, open: true,
             types: " class module ", funcs: " def ", spaces: " module ", mods: " private protected public private_class_method module_function memoize ",
         },
         .Php => Spec {
-            title: "PHP", group: 10, exact: true, hash: true, quote: .Text, long: true, semi: true, open: true,
+            title: "PHP", group: 10, links: true, exact: true, hash: true, quote: .Text, long: true, semi: true, open: true,
             types: " class interface trait enum ", funcs: " function ", mods: " public private protected static final abstract readonly ",
         },
         .Kotlin => Spec {
-            title: "Kotlin", group: 4, exact: true, triple: true, types: " class interface object typealias ", funcs: " fun ",
+            title: "Kotlin", group: 4, links: true, exact: true, triple: true, types: " class interface object typealias ", funcs: " fun ",
             mods: " public private protected internal open abstract final sealed data enum annotation inner value inline override suspend operator infix tailrec external expect actual const lateinit companion noinline crossinline ",
         },
         .Swift => Spec {
-            title: "Swift", group: 11, exact: true, triple: true, open: true, types: " class struct enum protocol actor extension typealias associatedtype ",
+            title: "Swift", group: 11, links: true, exact: true, triple: true, open: true, types: " class struct enum protocol actor extension typealias associatedtype ",
             funcs: " func init ",
             mods: " public private fileprivate internal open package final static override mutating nonmutating convenience required indirect nonisolated isolated prefix postfix infix optional dynamic distributed async ",
         },
         .Scala => Spec {
-            title: "Scala", group: 4, triple: true, types: " class object trait enum type ", funcs: " def ",
+            title: "Scala", group: 4, links: true, triple: true, types: " class object trait enum type ", funcs: " def ",
             mods: " private protected final sealed abstract case implicit lazy override inline package opaque transparent open ",
         },
-        .Shell => Spec { title: "Shell", group: 12, long: true, slash: false, hash: true, quote: .Text, funcs: " function " },
+        .Shell => Spec { title: "Shell", group: 12, links: true, long: true, slash: false, hash: true, quote: .Text, funcs: " function " },
         .Lua => Spec { title: "Lua", group: 13, slash: false, dash: true, quote: .Text, funcs: " function ", mods: " local " },
         .Elixir => Spec {
-            title: "Elixir", group: 14, slash: false, hash: true, quote: .Text, triple: true, open: true,
+            title: "Elixir", group: 14, links: true, slash: false, hash: true, quote: .Text, triple: true, open: true,
             types: " defmodule defprotocol defimpl ", funcs: " def defp defmacro defmacrop defguard defdelegate ",
         },
         .Blood => Spec {
-            title: "Blood", group: 15, semi: true, open: true, types: " struct enum trait service layer type ", funcs: " fn ",
+            title: "Blood", group: 15, links: true, semi: true, open: true, types: " struct enum trait service layer type ", funcs: " fn ",
             boxes: " impl ", mods: " pub priv linear extern const ",
         },
         .Zig => Spec { title: "Zig", group: 16, semi: true, funcs: " fn ", mods: " pub const var export extern inline threadlocal " },

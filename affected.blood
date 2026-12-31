@@ -1,0 +1,472 @@
+/// `--tests`: follows the links backwards from changed files to the test files they affect.
+namespace angiogram
+
+/// The test-file table: what each language calls its test files, as words separated by spaces.
+/// An entry that ends in `/` is a folder. Others are the file's name, with or without its last
+/// extension. A `*` stands for any text at that end.
+pub fn habits(lang: Lang) -> str {
+    match lang {
+        .Python => " test_* *_test tests tests/ test/ ",
+        .Script => " *.test *.spec *-test *_test __tests__/ tests/ test/ spec/ ",
+        .C | .Cpp => " test_* *_test *_tests *_unittest test/ tests/ ",
+        .Java | .Kotlin | .Scala => " Test* *Test *Tests *Spec *IT src/test/ *Test/ ",
+        .CSharp => " *Test *Tests Test/ Tests/ *.Test/ *.Tests/ ",
+        .Dart | .Go => " *_test ",
+        .Rust => " test tests *_test *_tests tests/ ",
+        .Ruby => " test_* *_test *_spec test/ spec/ ",
+        .Php => " *Test tests/ Tests/ ",
+        .Swift => " *Test *Tests Tests/ ",
+        .Shell => " test_* *_test test/ tests/ ",
+        .Lua => " *_spec *_test spec/ tests/ ",
+        .Elixir => " *_test.exs ",
+        .Erlang => " *_SUITE *_tests test/ ",
+        .Blood => " *_test *_tests ",
+        .Haskell => " *Spec *Test test/ tests/ ",
+        .Lisp => " *_test *-test *-tests test/ ",
+        .Terraform => " *.tftest ",
+        .Zig | .Sql => " ",
+        .Other => " test_* *_test test/ tests/ ",
+    }
+}
+
+/// Source files that a tool reads by their name, so they act on others without a link. Same form.
+priv fn configs(lang: Lang) -> str {
+    match lang {
+        .Python => " conftest setup noxfile ",
+        .Script => " *.config jest.setup vitest.setup gulpfile ",
+        .Rust => " build ",
+        .Kotlin => " *.gradle ",
+        .Swift => " Package ",
+        .Ruby => " *.rake *.gemspec ",
+        .Elixir => " mix.exs ",
+        .Zig => " build ",
+        .Blood => " package ",
+        _ => " ",
+    }
+}
+
+priv fn words(list: str) -> Vec<str> { [w.clone() for w in list.split(" ") if w != ""] }
+
+/// Whether `path` fits one entry of a table.
+priv fn fits(path: str, entry: str) -> bool {
+    let n = entry.len()
+    let any = entry.starts_with("*")
+    if entry.ends_with("/") {
+        return if any { path.contains(entry[1..n]) } else { "/$path".contains("/$entry") }
+    }
+    let parts = path.split("/")
+    let full = parts[parts.len() - 1]
+    let dots = full.split(".")
+    let cut = if dots.len() > 1 { full.len() - dots[dots.len() - 1].len() - 1 } else { full.len() }
+    let base: view str = full[0..cut]
+    if any { return base.ends_with(entry[1..n]) || full.ends_with(entry[1..n]) }
+    if entry.ends_with("*") { return base.starts_with(entry[0..n - 1]) }
+    base == entry || full == entry
+}
+
+priv fn fits_any(path: str, table: str) -> bool {
+    for entry in words(table) { if fits(path, entry) { return true } }
+    false
+}
+
+pub fn is_test(f: Source) -> bool { f.tested || fits_any(f.path, habits(f.lang)) }
+
+priv fn is_config(path: str) -> bool {
+    if lang_of(path) is .Some(lang) { fits_any(path, configs(lang)) } else { false }
+}
+
+/// One line of input as a path: without a trailing CR, and with git's quotes and escapes undone.
+priv fn unquote(line: str) -> str {
+    let s: view str = if line.ends_with("\r") { line[0..line.len() - 1] } else { line[0..line.len()] }
+    let n = s.len()
+    if n < 2 || !s.starts_with("\"") || !s.ends_with("\"") { return s.to_owned() }
+    let out = std.bytes.Bytes.new()
+    let i: u64 = 1
+    while i < n - 1 {
+        let c = s.byte(i)
+        i += 1
+        if c != '\\' || i >= n - 1 { out.push_byte(c); continue }
+        let e = s.byte(i)
+        i += 1
+        if e >= '0' && e <= '7' {
+            let value = (e - '0').to_u64()
+            for _ in 0..2u64 {
+                if i < n - 1 && s.byte(i) >= '0' && s.byte(i) <= '7' {
+                    value = value * 8 + (s.byte(i) - '0').to_u64()
+                    i += 1
+                }
+            }
+            out.push_byte((value % 256).to_u8())
+            continue
+        }
+        out.push_byte(match e { 'a' => 7, 'b' => 8, 't' => 9, 'n' => 10, 'v' => 11, 'f' => 12, 'r' => 13, _ => e })
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// The names a changed path can have inside the folder `root`, by text alone: read from `root`,
+/// then read from the current folder `cwd`. None when it leads out of the folder.
+priv fn places(path: str, root: str, cwd: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let near = std.path.normalize(path)
+    if !near.starts_with("/") && near != ".." && !near.starts_with("../") { out.push(near) }
+    let full = std.path.normalize(std.path.join(cwd, path))
+    let home = std.path.normalize(std.path.join(cwd, root))
+    if !home.ends_with("/") { home.push("/") }
+    if full.starts_with(home) { out.push(full[home.len()..full.len()].clone()) }
+    out
+}
+
+pub struct Near { pub distance: u64, pub path: str }
+
+pub struct Unsure { pub path: str, pub why: str }
+
+pub struct Affected {
+    /// The closest first. The distance is 0 for a changed test and 1 for one that uses a changed file.
+    pub tests: Vec<Near>
+    pub unsure: Vec<Unsure>
+    /// Changed paths that lead out of the folder.
+    pub outside: Vec<str>
+    /// No changed file was given.
+    pub empty: bool
+}
+
+pub fn Affected.list(r: Affected) -> str {
+    let out = std.bytes.Bytes.new()
+    for t in r.tests { out.push_str("${t.distance}\t${t.path}\n") }
+    out.to_str() ?? ""
+}
+
+/// Why the list may miss a test, or an empty string.
+pub fn Affected.warning(r: Affected) -> str {
+    if r.code() == 0 { return "" }
+    let out = std.bytes.Bytes.new()
+    if r.empty { out.push_str("No changed files given.\n") }
+    for p in r.outside { out.push_str("Not in the project: $p\n") }
+    if r.unsure.len() > 0 { out.push_str("Can't tell for:\n") }
+    for u in r.unsure { out.push_str("  ${u.path} (${u.why})\n") }
+    out.push_str("Run all tests to be sure.\n")
+    out.to_str() ?? ""
+}
+
+/// The exit code: 3 when all tests should run.
+pub fn Affected.code(r: Affected) -> u8 {
+    if r.empty || r.unsure.len() > 0 || r.outside.len() > 0 { 3 } else { 0 }
+}
+
+const FAR: u64 = std.u64.MAX
+
+/// The number of links from the nearest of `starts` to each file, or `FAR`.
+priv fn distances(links: Vec<Vec<u64>>, starts: Vec<u64>) -> Vec<u64> {
+    let far: Vec<u64> = Vec.filled(links.len(), FAR)
+    let queue: Vec<u64> = []
+    for i in starts { if far[i] == FAR { far[i] = 0; queue.push(i) } }
+    let next: u64 = 0
+    while next < queue.len() {
+        let i = queue[next]
+        next += 1
+        for to in links[i] { if far[to] == FAR { far[to] = far[i] + 1; queue.push(to) } }
+    }
+    far
+}
+
+/// Uses that no link shows. They are never listed as affected, only as "can't tell".
+priv struct Gaps {
+    /// For each file, the files that may use a value or name of it.
+    users: Vec<Vec<u64>>
+    /// By the hash of a module's name, the files with an import of it that led to no link.
+    stems: Map<u64, Vec<u64>>
+    /// The same for the folder of a Go package.
+    folders: Map<u64, Vec<u64>>
+    /// By module, the files that got all names from it through a link to where they are defined.
+    passed: Map<u64, Vec<u64>>
+    /// Files that use the project, and nothing shows which part.
+    anywhere: Vec<u64>
+}
+
+priv fn wait(mut m: Map<u64, Vec<u64>>, key: u64, i: u64) {
+    let list = m.remove(key) ?? []
+    list.push(i)
+    m.insert(key, move list)
+}
+
+/// Whether a link to one of `uses` explains the imported `name`.
+priv fn resolved(files: Vec<Source>, uses: Vec<u64>, name: u64) -> bool {
+    for to in uses {
+        if files[to].stem == name { return true }
+        for d in files[to].defs { if d.top && d.key == name { return true } }
+    }
+    false
+}
+
+priv fn asks_for(f: Source, target: u64) -> bool {
+    for a in f.asks { if a.target == target { return true } }
+    false
+}
+
+/// Whether a Go file may use the package in the project's root folder, whose import path has no folder's name.
+priv fn names_root(f: Source, package: u64) -> bool {
+    if package == 0 || holds(f.refs, package) { return true }
+    for a in f.asks { if a.near { return true } }
+    false
+}
+
+priv fn gaps(files: Vec<Source>, uses: Vec<Vec<u64>>, tests: Vec<u64>) -> Gaps {
+    let testing: Vec<bool> = Vec.filled(files.len(), false)
+    for i in tests { testing[i] = true }
+    let stems: Set<u64> = Set.new()
+    // Names of folders, also of those that hold only folders.
+    let folders: Set<u64> = Set.new()
+    // Of files that are not tests: stems and folders, and the names and places of Go packages.
+    let names: Set<u64> = Set.new()
+    let packages: Set<u64> = Set.new()
+    let shared: Set<u64> = Set.new()
+    // Where names are that a link may miss: values, and what the root package of a Go project defines.
+    let homes: Map<u64, Vec<u64>> = Map.new()
+    for i in 0..files.len() {
+        let f = files[i]
+        let _ = stems.insert(f.stem)
+        let parts = f.path.split("/")
+        for k in 0..parts.len() - 1 { let _ = folders.insert(name_key(std.bytes.of_str(parts[k]), spec(f.lang).group)) }
+        for key in f.values { wait(mut homes, key, i) }
+        if f.lang is .Go && parts.len() == 1 { for d in f.defs { if d.top { wait(mut homes, d.key, i) } } }
+        if testing[i] { continue }
+        if f.lang is .Go {
+            let _ = packages.insert(f.folder)
+            let _ = shared.insert(f.place)
+        }
+        let _ = names.insert(f.stem)
+        let _ = names.insert(f.folder)
+    }
+    let out = Gaps { users: Vec.filled(files.len(), []), stems: Map.new(), folders: Map.new(), passed: Map.new(), anywhere: [] }
+    for i in 0..files.len() {
+        let f = files[i]
+        let sp = spec(f.lang)
+        let go = f.lang is .Go
+        let lost = false
+        for a in f.asks {
+            if go { continue }
+            if !a.near && !stems.contains(a.target) && !folders.contains(a.target) { continue }
+            // Whether a name is neither linked nor a module of the project.
+            let open = a.names.len() == 0
+            let all = !open
+            for name in a.names {
+                if resolved(files, uses[i], name) { continue }
+                all = false
+                if stems.contains(name) { wait(mut out.stems, name, i) } else { open = true }
+            }
+            let linked = false
+            for to in uses[i] { if !a.near && files[to].stem == a.target { linked = true } }
+            if linked { continue }
+            if !a.near && stems.contains(a.target) {
+                if all { wait(mut out.passed, a.target, i) } else { wait(mut out.stems, a.target, i) }
+            } else if open {
+                lost = true
+            }
+        }
+        // Folders with a file that this one uses.
+        let entered: Vec<u64> = [files[to].folder for to in uses[i]]
+        if homes.len() > 0 {
+            for key in f.refs {
+                if homes.get_view(key) is .Some(at) {
+                    for to in at {
+                        let h = files[to]
+                        let near = h.place == f.place || (if go { asks_for(f, h.folder) || (!h.path.contains("/") && names_root(f, h.package)) } else {
+                            holds(f.imports, h.stem) || holds(f.imports, h.folder) || holds(f.imports, key) || (sp.open && at.len() == 1)
+                        })
+                        if to != i && near {
+                            out.users[to].push(i)
+                            entered.push(h.folder)
+                        }
+                    }
+                }
+            }
+        }
+        if go {
+            for a in f.asks { if packages.contains(a.target) && !entered.contains(a.target) { wait(mut out.folders, a.target, i) } }
+        }
+        if !(sp.shape is .Own) {
+            for key in f.imports {
+                if go || !stems.contains(key) { continue }
+                let linked = false
+                for to in uses[i] { if files[to].stem == key { linked = true } }
+                if !linked { wait(mut out.stems, key, i) }
+            }
+            // A test without a link to a file that is not a test, though it imports a name that a file or
+            // folder of the project has, or is part of the same Go package as other files.
+            if testing[i] {
+                let known = go && shared.contains(f.place)
+                for key in f.imports { if names.contains(key) { known = true } }
+                for to in uses[i] { if !testing[to] { known = false } }
+                if known { lost = true }
+            }
+        }
+        if lost { out.anywhere.push(i) }
+    }
+    out
+}
+
+/// Whether file `i` clearly means another definition of the name `key` than one it has no link to: its
+/// own, or one it gets by that very name. After a dot it can be a member of anything, so that is never clear.
+/// `stems` counts the files that are imported by each name.
+priv fn explained(files: Vec<Source>, uses: Vec<u64>, i: u64, key: u64, stems: Map<u64, u64>) -> bool {
+    let f = files[i]
+    if holds(f.words.dotted, key) { return false }
+    if holds(f.words.own, key) { return true }
+    for to in uses {
+        let h = files[to]
+        if !holds(h.words.top, key) { continue }
+        for d in h.defs { if d.top && word_key(std.bytes.of_str(d.name)) == key && gets(f, h, d, stems) { return true } }
+    }
+    false
+}
+
+/// Whether `f` surely gets the definition `d` from the file `h`: by an import of that name from it, or
+/// because the language shows a folder's names to its files. A link alone can be for another name.
+priv fn gets(f: Source, h: Source, d: Def, stems: Map<u64, u64>) -> bool {
+    match f.lang {
+        .Python | .Script => {
+            if f.lang is .Script && !d.sig.starts_with("export") { return false }
+            if (stems.get_cloned(h.stem) ?? 0) != 1 { return false }
+            for a in f.asks { if !a.near && a.target == h.stem && a.names.contains(d.key) { return true } }
+            false
+        }
+        .Go | .Java | .Kotlin | .Scala => f.place == h.place && !d.hidden && !holds(f.imports, d.key),
+        _ => false,
+    }
+}
+
+/// Which files may be affected by a change to `starts`, through links, gaps, shared names and strings together.
+priv fn possible(files: Vec<Source>, uses: Vec<Vec<u64>>, users: Vec<Vec<u64>>, g: Gaps, starts: Vec<u64>) -> Vec<bool> {
+    let seen: Vec<bool> = Vec.filled(files.len(), false)
+    let queue: Vec<u64> = starts.clone()
+    let groups: Vec<u64> = []
+    for i in starts {
+        groups.push(spec(files[i].lang).group)
+        if g.passed.get_view(files[i].stem) is .Some(more) { for to in more { queue.push(to) } }
+    }
+    for i in g.anywhere { if groups.contains(spec(files[i].lang).group) { queue.push(i) } }
+    // Each name is followed once.
+    let named: Set<u64> = Set.new()
+    let defined: Set<u64> = Set.new()
+    let loose: Set<u64> = Set.new()
+    // By name, the files that say it, and those that say it after a dot.
+    let said: Map<u64, Vec<u64>> = Map.new()
+    let dotted: Map<u64, Vec<u64>> = Map.new()
+    // By module or path, the files with a string that may spell it.
+    let spelled: Map<u64, Vec<u64>> = Map.new()
+    let stems: Map<u64, u64> = Map.new()
+    for i in 0..files.len() {
+        stems.insert(files[i].stem, (stems.get_cloned(files[i].stem) ?? 0) + 1)
+        for key in files[i].words.said { wait(mut said, key, i) }
+        for key in files[i].words.dotted { wait(mut dotted, key, i) }
+        for key in files[i].words.spelled { wait(mut spelled, key, i) }
+    }
+    let next: u64 = 0
+    while next < queue.len() {
+        let i = queue[next]
+        next += 1
+        if seen[i] { continue }
+        seen[i] = true
+        for to in users[i] { queue.push(to) }
+        for to in g.users[i] { queue.push(to) }
+        let f = files[i]
+        let w = f.words
+        for key in w.known {
+            if !defined.insert(key) { continue }
+            if said.get_view(key) is .Some(more) { for to in more { if !seen[to] && !explained(files, uses[to], to, key, stems) { queue.push(to) } } }
+        }
+        for key in w.loose {
+            if holds(w.known, key) || !loose.insert(key) { continue }
+            if dotted.get_view(key) is .Some(more) { for to in more { if !seen[to] { queue.push(to) } } }
+        }
+        for key in spellings(f.path, f.lang) {
+            if spelled.get_view(key) is .Some(more) { for to in more { if !seen[to] { queue.push(to) } } }
+        }
+        if named.insert(f.stem) { if g.stems.get_view(f.stem) is .Some(more) { for to in more { queue.push(to) } } }
+        if f.lang is .Go && named.insert(f.folder ^ 1) {
+            if g.folders.get_view(f.folder) is .Some(more) { for to in more { queue.push(to) } }
+        }
+    }
+    seen
+}
+
+/// The tests that the lines of `changed` affect: paths, or what git prints for them.
+pub fn affected(files: Vec<Source>, g: Graph, changed: Vec<str>, root: str, cwd: str) -> Affected {
+    affected_paths(files, g, [unquote(line) for line in changed], root, cwd)
+}
+
+/// The tests that `changed` affects. `files` are sorted by path and were read from `root`.
+pub fn affected_paths(files: Vec<Source>, g: Graph, changed: Vec<str>, root: str, cwd: str) -> Affected {
+    let index: Map<str, u64> = Map.new()
+    let uses: Vec<Vec<u64>> = []
+    let users: Vec<Vec<u64>> = Vec.filled(files.len(), [])
+    let tests: Vec<u64> = []
+    for i in 0..files.len() {
+        index.insert(files[i].path.clone(), i)
+        uses.push([l.to for l in g.uses[i]])
+        for l in g.uses[i] { users[l.to].push(i) }
+        if is_test(files[i]) { tests.push(i) }
+    }
+    let unseen = gaps(files, uses, tests)
+    let recorded = uses.clone()
+    // Who uses a type also uses its methods, which Go and Rust can keep in another file.
+    for i in 0..files.len() {
+        for l in g.uses[i] {
+            let owner = false
+            for d in files[l.to].defs { if d.top && files[i].extends.contains(d.key) { owner = true } }
+            if owner {
+                uses[l.to].push(i)
+                users[i].push(l.to)
+            }
+        }
+    }
+    let covered = distances(uses, tests)
+    let starts: Vec<u64> = []
+    let unsure: Vec<Unsure> = []
+    let outside: Vec<str> = []
+    let seen: Set<str> = Set.new()
+    for given in changed {
+        let path = given.clone()
+        if path == "" { continue }
+        let spots = places(path, root, cwd)
+        if spots.len() == 0 {
+            if seen.insert(path.clone()) { outside.push(path) }
+            continue
+        }
+        let at: Option<u64> = .None
+        for spot in spots { if at is .None { at = index.get_cloned(spot) } }
+        let name = if at is .Some(i) { files[i].path.clone() } else { path.clone() }
+        if !seen.insert(name) { continue }
+        let why = ""
+        if at is .Some(i) {
+            starts.push(i)
+            let sp = spec(files[i].lang)
+            why = if !sp.links { "links in this language can't be relied on" }
+                else if is_config(files[i].path) { "a configuration file acts on others without a link" }
+                else if covered[i] != FAR { "" }
+                else if uses[i].len() == 0 && users[i].len() == 0 { "no links found" }
+                else { "no test found that uses it" }
+        } else {
+            why = if lang_of(path) is .None { "not read as source code" }
+                else { "not among the files read: deleted, ignored, hidden or too large" }
+        }
+        if why != "" { unsure.push(Unsure { path, why }) }
+    }
+    let far = distances(users, starts)
+    let may = possible(files, recorded, users, unseen, starts)
+    for i in 0..files.len() {
+        if !may[i] { continue }
+        if files[i].words.nameless { unsure.push(Unsure { path: files[i].path.clone(), why: "defines an operator or the like, which others use without its name" }); continue }
+        if far[i] == 0 { continue }
+        if is_config(files[i].path) {
+            unsure.push(Unsure { path: files[i].path.clone(), why: "a configuration file acts on others without a link" })
+        } else if far[i] == FAR {
+            let why = if is_test(files[i]) { "a test that uses the project, but no link was found" } else { "may use a changed or affected file, but no link was found" }
+            unsure.push(Unsure { path: files[i].path.clone(), why })
+        }
+    }
+    let hits = [Near { distance: far[i], path: files[i].path.clone() } for i in tests if far[i] != FAR]
+    hits.sort_by { a, b => if a.distance == b.distance { std.Ord.cmp(a.path, b.path) } else { std.Ord.cmp(a.distance, b.distance) } }
+    Affected { tests: hits, unsure, outside, empty: seen.len() == 0 }
+}
