@@ -9,10 +9,14 @@ priv struct Cli {
     jobs: u64,
     @cli.Command(help: "Print every definition as path:line:name, unranked")
     tags: bool,
+    @cli.Command(help: "List the test files that changed files affect, as distance and path; exits with 3 when it can't tell")
+    tests: bool,
     @cli.Command(default: "auto", value_name: "WHEN", help: "auto, always or never; auto colours only a terminal")
     color: std.sys.ColorMode,
     @cli.Command(positional: true, default: ".", value_name: "PATH", help: "Folder to map")
     path: str,
+    @cli.Command(positional: true, value_name: "FILE", help: "With --tests: the changed files; without any, they are read from standard input")
+    changed: Vec<str>,
 }
 
 const MAX_FILE: u64 = 1_000_000
@@ -128,10 +132,10 @@ priv fn is_binary(s: [u8]) -> bool {
     false
 }
 
-priv fn load(path: str, rel: str, lang: Lang) -> Option<Source> needs { std.sys.Fs } {
+priv fn load(path: str, rel: str, lang: Lang, full: bool) -> Option<Source> needs { std.sys.Fs } {
     let src = std.sys.Fs.read(path) ?? return .None
     if src.len() > MAX_FILE || is_binary(src.view_of()) { return .None }
-    .Some(scan(rel, src.view_of(), lang))
+    .Some(scan_file(rel, src.view_of(), lang, full))
 }
 
 priv struct Job { path: str, rel: str, lang: Lang }
@@ -148,8 +152,31 @@ priv fn find_jobs(root: str, mut paths: Vec<str>) -> Vec<Job> needs { std.sys.Fs
     jobs
 }
 
-priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env } fails { std.sys.IoError } {
-    let _ = std.sys.Fs.list(c.path)?
+/// Reports a wrong command line the way `cli` does.
+priv fn misuse(what: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("error: $what\n\nUsage: angiogram [OPTIONS] [PATH] [FILE]...\n\nFor more information, try '--help'.")
+    2
+}
+
+/// Changed files as given, or one a line on standard input.
+priv fn changes(given: Vec<str>) -> Vec<str> needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if given.len() > 0 { return given.clone() }
+    let all = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    std.text.from_utf8_lossy(all.view_of()).split("\n")
+}
+
+priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env } fails { std.sys.IoError } {
+    if !c.tests && c.changed.len() > 0 { return misuse("unexpected argument '${c.changed[0]}' found") }
+    if c.tests && c.tags { return misuse("--tests and --tags can't be used together") }
+    let _ = std.sys.Fs.list(c.path) catch {
+        e => {
+            if c.tests {
+                std.sys.Stdio.eprintln("angiogram: cannot read the folder '${c.path}'. With --tests the folder comes first: angiogram . --tests FILE")
+                return 1
+            }
+            fail e
+        }
+    }
     let paths: Vec<str> = []
     let jobs = find_jobs(c.path, mut paths)
     let n = std.num.clamp(if c.jobs > 0 { c.jobs } else { std.os.cpu_count() }, 1, 32)
@@ -157,7 +184,7 @@ priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, st
         let mine: Vec<Source> = []
         let i = w
         while i < jobs.len() {
-            if load(jobs[i].path, jobs[i].rel, jobs[i].lang) is .Some(f) { mine.push(move f) }
+            if load(jobs[i].path, jobs[i].rel, jobs[i].lang, c.tests) is .Some(f) { mine.push(move f) }
             i += n
         }
         mine
@@ -165,6 +192,12 @@ priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, st
     let files: Vec<Source> = []
     for p in move parts { files.append_move(move p) }
     files.sort_by { a, b => std.Ord.cmp(a.path, b.path) }
+    if c.tests {
+        let r = affected(files, link(files), changes(c.changed)?, c.path, std.sys.cwd()?)
+        std.sys.Stdio.write_out(r.list())?
+        std.sys.Stdio.write_err_bytes(r.warning())?
+        return r.code()
+    }
     if c.tags {
         let out = std.bytes.Bytes.new()
         for f in files { for d in f.defs { out.push_str("${f.path}:${d.line}:${d.name}\n") } }
@@ -184,7 +217,7 @@ priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, st
 }
 
 pub fn main() -> u8 needs { std.sys.Env } {
-    provide { std.sys.SystemFs, std.sys.SystemStdio, std.os.Libc, std.tasks.PoolTasks } {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.sys.SystemStdio, std.os.Libc, std.tasks.PoolTasks } {
         try {
             let c = cli.parse_versioned<Cli>("angiogram", "0.2.0", std.os.args())?
             run(c)?

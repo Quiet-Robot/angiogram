@@ -1,0 +1,1097 @@
+namespace angiogram
+
+/// For each language and entry of the test-file table: a path that fits only that entry.
+priv fn fitting() -> Vec<(str, str)> {
+    [
+        ("test_*", "a/test_x.py"), ("*_test", "a/x_test.py"), ("tests", "a/tests.py"), ("tests/", "tests/x.py"), ("test/", "a/test/x.py"),
+        ("*.test", "a/x.test.ts"), ("*.spec", "a/x.spec.tsx"), ("*-test", "a/x-test.js"), ("*_test", "a/x_test.ts"),
+        ("__tests__/", "a/__tests__/x.js"), ("tests/", "tests/x.ts"), ("test/", "test/x.js"), ("spec/", "spec/x.js"),
+        ("test_*", "a/test_x.c"), ("*_test", "a/x_test.c"), ("*_tests", "a/x_tests.c"), ("*_unittest", "a/x_unittest.c"), ("test/", "test/x.c"), ("tests/", "a/tests/x.c"),
+        ("test_*", "a/test_x.cc"), ("*_test", "a/x_test.cc"), ("*_tests", "a/x_tests.cpp"), ("*_unittest", "a/x_unittest.cc"), ("test/", "test/x.h"), ("tests/", "a/tests/x.cpp"),
+        ("Test*", "a/TestX.java"), ("*Test", "a/XTest.java"), ("*Tests", "a/XTests.java"), ("*Spec", "a/XSpec.java"), ("*IT", "a/XIT.java"), ("src/test/", "a/src/test/X.java"), ("*Test/", "src/androidTest/X.java"),
+        ("Test*", "a/TestX.kt"), ("*Test", "a/XTest.kt"), ("*Tests", "a/XTests.kt"), ("*Spec", "a/XSpec.kt"), ("*IT", "a/XIT.kt"), ("src/test/", "src/test/X.kt"), ("*Test/", "src/commonTest/X.kt"),
+        ("Test*", "a/TestX.scala"), ("*Test", "a/XTest.scala"), ("*Tests", "a/XTests.scala"), ("*Spec", "a/XSpec.scala"), ("*IT", "a/XIT.scala"), ("src/test/", "src/test/X.scala"), ("*Test/", "a/jvmTest/X.scala"),
+        ("*Test", "a/XTest.cs"), ("*Tests", "a/XTests.cs"), ("Test/", "Test/X.cs"), ("Tests/", "a/Tests/X.cs"), ("*.Test/", "App.Test/X.cs"), ("*.Tests/", "a/App.Tests/X.cs"),
+        ("*_test", "a/x_test.dart"),
+        ("*_test", "a/x_test.go"),
+        ("test", "a/test.rs"), ("tests", "a/tests.rs"), ("*_test", "a/x_test.rs"), ("*_tests", "a/x_tests.rs"), ("tests/", "tests/x.rs"),
+        ("test_*", "a/test_x.rb"), ("*_test", "a/x_test.rb"), ("*_spec", "a/x_spec.rb"), ("test/", "test/x.rb"), ("spec/", "a/spec/x.rb"),
+        ("*Test", "a/XTest.php"), ("tests/", "tests/X.php"), ("Tests/", "a/Tests/X.php"),
+        ("*Test", "a/XTest.swift"), ("*Tests", "a/XTests.swift"), ("Tests/", "Tests/X.swift"),
+        ("test_*", "a/test_x.sh"), ("*_test", "a/x_test.sh"), ("test/", "test/x.sh"), ("tests/", "a/tests/x.sh"),
+        ("*_spec", "a/x_spec.lua"), ("*_test", "a/x_test.lua"), ("spec/", "spec/x.lua"), ("tests/", "tests/x.lua"),
+        ("*_test.exs", "a/x_test.exs"),
+        ("*_SUITE", "a/x_SUITE.erl"), ("*_tests", "a/x_tests.erl"), ("test/", "test/x.erl"),
+        ("*_test", "a/x_test.blood"), ("*_tests", "a/x_tests.blood"),
+        ("*Spec", "a/XSpec.hs"), ("*Test", "a/XTest.hs"), ("test/", "test/X.hs"), ("tests/", "tests/X.hs"),
+        ("*_test", "a/x_test.clj"), ("*-test", "a/x-test.el"), ("*-tests", "a/x-tests.el"), ("test/", "test/x.clj"),
+        ("*.tftest", "a/x.tftest.hcl"),
+        ("test_*", "a/test_x.nim"), ("*_test", "a/x_test.nim"), ("test/", "test/x.nim"), ("tests/", "tests/x.nim"),
+    ]
+}
+
+priv fn is_test_path(path: str) -> bool { is_test(scan(path, "", lang_of(path) ?? Lang.Other)) }
+
+test "test-file table: every entry has a path that fits it and no other entry" {
+    let seen: Set<str> = Set.new()
+    for (entry, path) in fitting() {
+        let lang = lang_of(path) ?? Lang.Other
+        assert is_test_path(path)
+        for w in words(habits(lang)) { assert fits(path, w) == (w == entry) }
+        let _ = seen.insert("$lang $entry")
+    }
+    let langs: Vec<Lang> = [.Python, .Script, .C, .Cpp, .Java, .CSharp, .Dart, .Go, .Rust, .Ruby, .Php, .Kotlin, .Swift, .Scala, .Shell, .Lua,
+        .Elixir, .Erlang, .Blood, .Zig, .Haskell, .Lisp, .Sql, .Terraform, .Other]
+    for lang in langs { for w in words(habits(lang)) { assert seen.contains("$lang $w") } }
+}
+
+test "test-file table: near misses" {
+    for path in ["latest.py", "contest/a.py", "tests_a/b.py", "testing.py", "a/attest.go", "a/test/x.go", "a/Manifest.java", "a/Latest.java", "a/src/tests.ts",
+        "a/contest.ts", "a/inspect/a.rb", "a/aspec.rb", "a/latest.rs", "a/test_x.rs", "a/Contests/X.cs", "a/AppTests/X.cs", "a/contests/x.php", "a/greatest.c",
+        "a/x_test.ex", "test/helper.ex", "a/Attests.swift", "a/protest.sh", "a/x_testing.dart", "a/latest.lua", "a/x_suite.erl", "a/tests.blood", "a/Inspec.hs", "a/latest.clj", "a/x.tf", "a/x.sql", "a/x.zig", "a/pytest.nim"] {
+        assert !is_test_path(path)
+    }
+}
+
+priv fn has(src: str, lang: Lang) -> bool { is_test(scan("src/a", src, lang)) }
+
+test "tests inside the source file" {
+    assert has("fn a() {}\n#[test]\nfn b() {}\n", .Rust)
+    assert has("#[tokio::test]\nasync fn b() {}\n", .Rust)
+    assert has("#[cfg(test)]\nmod tests { }\n", .Rust)
+    assert has("#[cfg(all(not(miri), test))]\nmod tests { }\n", .Rust)
+    assert !has("fn test() {}\n", .Rust)
+    assert !has("#[cfg(not(test))]\nfn a() {}\n", .Rust)
+    assert !has("#[cfg_attr(test, derive(Debug))]\nstruct A {}\n", .Rust)
+    assert !has("// #[test]\nconst A: &str = \"#[test]\";\n", .Rust)
+    assert has("test \"x\" {\n}\n", .Zig)
+    assert has("test {\n}\n", .Zig)
+    assert has("test \"x\" (seed: u64) {\n}\n", .Blood)
+    assert !has("let a = test\n", .Blood)
+}
+
+priv fn project() -> Vec<Source> {
+    [
+        scan("a.py", "def alpha(): pass\n", .Python),
+        scan("b.py", "from a import alpha\ndef beta(): alpha()\n", .Python),
+        scan("caf\u{e9}.py", "def coffee(): pass\n", .Python),
+        scan("conftest.py", "def fixture(): pass\n", .Python),
+        scan("lonely.py", "def lonely(): pass\n", .Python),
+        scan("other.lua", "function other() end\n", .Lua),
+        scan("other.nim", "proc other() = 1\n", .Other),
+        scan("tests/helper.py", "def assist(): pass\n", .Python),
+        scan("tests/test_a.py", "from a import alpha\nalpha()\n", .Python),
+        scan("tests/test_b.py", "from b import beta\nbeta()\n", .Python),
+        scan("tests/test_c.py", "from caf\u{e9} import coffee\nfrom .helper import assist\ncoffee()\nassist()\n", .Python),
+        scan("vite.config.ts", "export const plugin = 1\n", .Script),
+    ]
+}
+
+/// What `--tests` prints on standard output and standard error, and its exit code.
+priv fn ask(files: Vec<Source>, changed: Vec<str>) -> (str, str, u8) {
+    let r = affected(files, link(files), changed, ".", "/home/me/app")
+    (r.list(), r.warning(), r.code())
+}
+
+test "affected tests come closest first, each once, with the distance" {
+    let files = project()
+    let (out, err, code) = ask(files, ["a.py"])
+    assert out == "1\ttests/test_a.py\n2\ttests/test_b.py\n"
+    assert err == ""
+    assert code == 0
+    let (both, _, _) = ask(files, ["a.py", "b.py"])
+    assert both == "1\ttests/test_a.py\n1\ttests/test_b.py\n"
+    let (itself, _, own) = ask(files, ["tests/test_b.py", "a.py"])
+    assert itself == "0\ttests/test_b.py\n1\ttests/test_a.py\n"
+    assert own == 0
+    let (helper, _, _) = ask(files, ["tests/helper.py"])
+    assert helper == "0\ttests/helper.py\n1\ttests/test_c.py\n"
+}
+
+test "links in a circle end" {
+    let files: Vec<Source> = [
+        scan("a.py", "from b import beta\ndef alpha(): beta()\n", .Python),
+        scan("b.py", "from a import alpha\ndef beta(): alpha()\n", .Python),
+        scan("test_a.py", "from a import alpha\nalpha()\n", .Python),
+    ]
+    let (out, _, code) = ask(files, ["b.py"])
+    assert out == "2\ttest_a.py\n"
+    assert code == 0
+}
+
+test "what can't be told is said, and the rest is still listed" {
+    let files = project()
+    for path in ["gone.py", "tests/test_gone.py", "poetry.lock", "package.json", "README.md", "Makefile", "vite.config.ts", "conftest.py", "other.nim", "other.lua", "lonely.py"] {
+        let (out, err, code) = ask(files, [path.clone(), "a.py"])
+        assert code == 3
+        assert err.starts_with("Can't tell for:\n  $path (")
+        assert err.ends_with(")\nRun all tests to be sure.\n")
+        assert out == "1\ttests/test_a.py\n2\ttests/test_b.py\n"
+    }
+    let (none, said, code) = ask(files, [])
+    assert none == ""
+    assert said == "No changed files given.\nRun all tests to be sure.\n"
+    assert code == 3
+    let (_, blank, _) = ask([], ["", "\r"])
+    assert blank == said
+    let (_, _, empty) = ask([], ["a.py"])
+    assert empty == 3
+}
+
+test "a test that uses the project without a link is never left out in silence" {
+    let files = project()
+    files.push(scan("tests/test_whole.py", "import json\nimport a as app\napp.run()\n", .Python))
+    files.push(scan("tests/test_alone.py", "import json\njson.dumps(1)\n", .Python))
+    files.push(scan("tests/whole.test.ts", "import * as c from '../vite.config'\n", .Script))
+    let (out, err, code) = ask(files, ["a.py"])
+    assert out == "1\ttests/test_a.py\n2\ttests/test_b.py\n"
+    assert err == "Can't tell for:\n  tests/test_whole.py (a test that uses the project, but no link was found)\nRun all tests to be sure.\n"
+    assert code == 3
+    let (itself, none, _) = ask(files, ["tests/test_whole.py"])
+    assert itself == "0\ttests/test_whole.py\n"
+    assert none == ""
+    let go: Vec<Source> = [
+        scan("ca/ca.go", "package ca\n\nfunc (c CA) old() bool { return true }\n", .Go),
+        scan("ca/ca_test.go", "package ca\n\nimport \"testing\"\n\nfunc TestOld(t *testing.T) { CA{}.old() }\n", .Go),
+        scan("lint/lint_test.go", "package lint\n\nimport \"testing\"\n", .Go),
+        scan("web.go", "package app\n", .Go),
+    ]
+    let (_, unseen, _) = ask(go, ["web.go"])
+    assert unseen == "Can't tell for:\n  web.go (no links found)\n  ca/ca.go ($MAYBE)\n  ca/ca_test.go (a test that uses the project, but no link was found)\nRun all tests to be sure.\n"
+}
+
+const DOUBT: str = "a test that uses the project, but no link was found"
+const MAYBE: str = "may use a changed or affected file, but no link was found"
+
+test "a link to a helper doesn't hide that the project itself was not linked" {
+    let py: Vec<Source> = [
+        scan("app/__init__.py", "from .core import run_it\n", .Python),
+        scan("app/core.py", "def run_it(): return 1\n", .Python),
+        scan("app/util.py", "def tidy(): return 1\n", .Python),
+        scan("tests/helper.py", "def make_input(): return 1\n", .Python),
+        scan("tests/test_all.py", "import app\nfrom helper import make_input\nassert app.run_it() == make_input()\n", .Python),
+        scan("tests/test_core.py", "from app.core import run_it\nfrom helper import make_input\nrun_it(make_input())\n", .Python),
+        scan("tests/test_name.py", "from app import (\n    run_it as go,\n    tidy,\n)\ngo(tidy())\n", .Python),
+        scan("tests/test_util.py", "import app, json\nfrom app.util import tidy\napp.run_it(tidy())\n", .Python),
+    ]
+    let (out, err, code) = ask(py, ["app/core.py"])
+    assert out == "1\ttests/test_core.py\n1\ttests/test_name.py\n"
+    assert err == "Can't tell for:\n  tests/test_all.py ($DOUBT)\n  tests/test_util.py ($DOUBT)\nRun all tests to be sure.\n"
+    assert code == 3
+    let ts: Vec<Source> = [
+        scan("src/core.ts", "export function runIt() { return 1 }\n", .Script),
+        scan("src/index.ts", "export * from \"./core\"\n", .Script),
+        scan("tests/all.test.ts", "import * as lib from \"../src\"\nimport { makeInput } from \"./helper\"\nlib.runIt(makeInput())\n", .Script),
+        scan("tests/core.test.ts", "import { test } from \"vitest\"\nimport { type Gone, runIt as go } from \"../src/core\"\ngo()\n", .Script),
+        scan("tests/helper.ts", "export function makeInput() { return 1 }\n", .Script),
+        scan("tests/name.test.ts", "import { runIt } from \"../src/index.js\"\nrunIt()\n", .Script),
+    ]
+    let (listed, said, exit) = ask(ts, ["src/core.ts"])
+    assert listed == "1\ttests/core.test.ts\n1\ttests/name.test.ts\n"
+    assert said == "Can't tell for:\n  src/index.ts ($MAYBE)\n  tests/all.test.ts ($DOUBT)\nRun all tests to be sure.\n"
+    assert exit == 3
+}
+
+test "a link to a file that passes on everything of another file is not enough" {
+    let files: Vec<Source> = [
+        scan("src/core.ts", "export function runIt() { return 1 }\n", .Script),
+        scan("src/index.ts", "export * from \"./core\"\nexport function version() { return 1 }\n", .Script),
+        scan("tests/all.test.ts", "import * as lib from \"../src\"\nlib.runIt(lib.version())\n", .Script),
+        scan("tests/core.test.ts", "import { runIt } from \"../src/core\"\nrunIt()\n", .Script),
+    ]
+    let (out, err, code) = ask(files, ["src/core.ts"])
+    assert out == "1\ttests/core.test.ts\n"
+    assert err == "Can't tell for:\n  src/index.ts ($MAYBE)\n  tests/all.test.ts ($DOUBT)\nRun all tests to be sure.\n"
+    assert code == 3
+}
+
+test "in other languages too, a link to a helper is not a link to the project" {
+    let files: Vec<Source> = [
+        scan("lib/store.rb", "class StoreBox\nend\n", .Ruby),
+        scan("test/a_test.rb", "require 'store'\nStoreBox.new\n", .Ruby),
+        scan("test/b_test.rb", "require 'store'\nrequire 'helper'\nMakeInput.new(StoreBox2)\n", .Ruby),
+        scan("test/helper.rb", "class MakeInput\nend\n", .Ruby),
+    ]
+    let (out, err, code) = ask(files, ["lib/store.rb"])
+    assert out == "1\ttest/a_test.rb\n"
+    assert err == "Can't tell for:\n  test/b_test.rb ($DOUBT)\nRun all tests to be sure.\n"
+    assert code == 3
+}
+
+test "methods in another file than their type are followed through the type" {
+    let go: Vec<Source> = [
+        scan("srv/close.go", "package srv\n\nfunc (s *Server) Close() int { return 1 }\n\nfunc (b Box[T]) Open() {}\n\nfunc drain() int { return 1 }\n", .Go),
+        scan("srv/drain_test.go", "package srv\n\nfunc TestB() { drain() }\n", .Go),
+        scan("srv/server.go", "package srv\n\ntype Server struct{}\n", .Go),
+        scan("srv/server_test.go", "package srv\n\nfunc TestA() { s := Server{}; s.Close() }\n", .Go),
+        scan("srv/types.go", "package srv\n\ntype Box[T any] struct{}\n", .Go),
+        scan("web/web_test.go", "package web\n\nimport \"app/srv\"\n\nfunc TestC() { b := srv.Box[int]{}; b.Open() }\n", .Go),
+    ]
+    let (out, err, code) = ask(go, ["srv/close.go"])
+    assert out == "1\tsrv/drain_test.go\n2\tsrv/server_test.go\n2\tweb/web_test.go\n"
+    assert err == ""
+    assert code == 0
+    let rust: Vec<Source> = [
+        scan("src/close.rs", "use crate::server::{Server, Pool};\nimpl Server { pub fn close(&self) {} }\nimpl<T: Into<u8>> fmt::Show for super::server::Pool<T> where T: Copy { fn show(&self) {} }\npub fn drain() {}\n", .Rust),
+        scan("src/server.rs", "pub struct Server {}\npub struct Pool<T> {}\n", .Rust),
+        scan("tests/drain.rs", "use app::close::drain;\nfn b() { drain(); }\n", .Rust),
+        scan("tests/pool.rs", "use app::server::Pool;\nfn a() { Pool {}.show(); }\n", .Rust),
+    ]
+    let (listed, _, exit) = ask(rust, ["src/close.rs"])
+    assert listed == "1\ttests/drain.rs\n2\ttests/pool.rs\n"
+    assert exit == 0
+    assert scan("a.rs", "impl<T: Into<u8>> fmt::Show for super::server::Pool<T> where T: Copy {}\n", .Rust).extends == [name_key(b"Pool", spec(.Rust).group)]
+    assert scan("a.rs", "impl Server {}\n", .Rust).extends == [name_key(b"Server", spec(.Rust).group)]
+}
+
+/// Three files: the changed one, one that uses it without naming its owner, and a test of that one.
+/// The test must be listed or named, and never with exit code 0 when it is not listed.
+priv fn never_silent(set: Vec<(str, str)>) {
+    let files: Vec<Source> = [scan(path, src, lang_of(path) ?? Lang.Other) for (path, src) in set]
+    let changed = files[0].path.clone()
+    let test_path = files[2].path.clone()
+    let direct = files[files.len() - 1].path.clone()
+    files.sort_by { a, b => std.Ord.cmp(a.path, b.path) }
+    let (out, err, code) = ask(files, [changed])
+    // `direct` is a test with a link, so the changed file itself gives no reason to say "can't tell".
+    if set.len() > 3 && !out.contains("\t$direct\n") { assert out == direct }
+    if out.contains("\t$test_path\n") { return }
+    if !err.contains("  $test_path (") { assert err == test_path }
+    assert code == 3
+}
+
+test "every language: a method that is called without naming its owner is not missed" {
+    let sets: Vec<Vec<(str, str)>> = [
+        [("lib/tools.py", "class TextTools:\n    def shout(self): return 1\n"),
+            ("app/page.py", "def render(a): return a.shout()\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        [("lib/tools.ts", "export class TextTools { shout() { return 1 } }\n"),
+            ("app/page.ts", "export function render(a: any) { return a.shout() }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("tests/tools.test.ts", "import { TextTools } from '../lib/tools'\nnew TextTools()\n")],
+        [("lib/tools.c", "int shout(int a) { return a; }\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "int shout(int a);\nint render(int a) { return shout(a); }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        [("lib/tools.cc", "class TextTools { public: int shout() { return 1; } };\n"),
+            ("app/page.cc", "template <class T> int render(T a) { return a.shout(); }\n"),
+            ("tests/page_test.cc", "#include \"../app/page.h\"\nint a() { return render(1); }\n"),
+            ("tests/tools_test.cc", "#include \"../lib/tools.h\"\nint b() { TextTools t; return 1; }\n")],
+        [("src/main/java/lib/TextTools.java", "package lib;\npublic class TextTools { public int shout() { return 1; } }\n"),
+            ("src/main/java/app/Page.java", "package app;\npublic class Page { int render(java.util.Map a) { return a.of().shout(); } }\n"),
+            ("src/test/java/app/PageTest.java", "package app;\nimport app.Page;\nclass PageTest { Page p; }\n"),
+            ("src/test/java/lib/TextToolsTest.java", "package lib;\nimport lib.TextTools;\nclass TextToolsTest { TextTools t; }\n")],
+        [("App/TextTools.cs", "namespace App;\npublic static class TextTools { public static string Shout(this string a) { return a; } }\n"),
+            ("App/Page.cs", "namespace App;\npublic class Page { public string Render() { return \"a\".Shout(); } }\n"),
+            ("App.Tests/PageTests.cs", "class PageTests { Page p; }\n"),
+            ("App.Tests/TextToolsTests.cs", "class TextToolsTests { string s = TextTools.Shout(null); }\n")],
+        [("lib/tools.dart", "extension TextTools on String { String shout() { return this; } }\n"),
+            ("lib/page.dart", "class PageView { String render() { return 'a'.shout(); } }\n"),
+            ("test/page_test.dart", "import 'package:app/page.dart';\nvoid main() { PageView(); }\n"),
+            ("test/tools_test.dart", "import 'package:app/tools.dart';\nvoid main() { TextTools('a'); }\n")],
+        [("lib/tools.go", "package lib\n\ntype TextTools struct{}\n\nfunc (t TextTools) Shout() int { return 1 }\n"),
+            ("page/page.go", "package page\n\nfunc Render(a interface{ Shout() int }) int { return a.Shout() }\n"),
+            ("page/page_test.go", "package page\n\nfunc TestA() { Render(nil) }\n"),
+            ("lib/tools_test.go", "package lib\n\nfunc TestB() { _ = TextTools{} }\n")],
+        [("src/tools.rs", "pub struct TextTools {}\nimpl TextTools {\n    pub fn shout(&self) -> u8 { 1 }\n}\n"),
+            ("src/page.rs", "pub fn render() -> u8 { crate::make!().shout() }\n"),
+            ("tests/page.rs", "use app::page::render;\nfn a() { render(); }\n"),
+            ("tests/tools.rs", "use app::tools::TextTools;\nfn b() { TextTools {}; }\n")],
+        [("lib/tools.rb", "class TextTools\n  def shout\n    1\n  end\nend\n"),
+            ("lib/page.rb", "class PageView\n  def render(a)\n    a.shout\n  end\nend\n"),
+            ("test/page_test.rb", "require 'page'\nPageView.new\n"),
+            ("test/tools_test.rb", "require 'tools'\nTextTools.new\n")],
+        [("src/TextTools.php", "<?php\nclass TextTools {\n    public function shout() { return 1; }\n}\n"),
+            ("src/PageView.php", "<?php\nclass PageView {\n    public function render($$a) { return $$a->shout(); }\n}\n"),
+            ("tests/PageViewTest.php", "<?php\nnew PageView();\n"),
+            ("tests/TextToolsTest.php", "<?php\nnew TextTools();\n")],
+        [("src/main/kotlin/lib/Tools.kt", "package app\n\nfun String.shout(): String = this\nfun textTools() = 1\n"),
+            ("src/main/kotlin/page/Page.kt", "package app\n\nfun renderPage() = \"a\".shout()\n"),
+            ("src/test/kotlin/page/PageTest.kt", "package web\n\nimport app.renderPage\n\nfun a() { renderPage() }\n"),
+            ("src/test/kotlin/lib/ToolsTest.kt", "package lib\n\nimport app.textTools\n\nfun b() { textTools() }\n")],
+        [("Sources/TextTools.swift", "struct TextTools { }\nextension String {\n    func shout() -> String { return self }\n}\n"),
+            ("Sources/PageView.swift", "struct PageView {\n    func render() { print(\"a\".shout()) }\n}\n"),
+            ("Tests/PageViewTests.swift", "let a = PageView()\n"),
+            ("Tests/TextToolsTests.swift", "let b = TextTools()\n")],
+        [("src/main/lib/Tools.scala", "package lib\nclass TextTools {\n  def shout() = 1\n}\n"),
+            ("src/main/page/Page.scala", "package page\nclass PageView {\n  def render(a: Any) = a shout ()\n}\n"),
+            ("src/test/page/PageSpec.scala", "package page\nimport page.PageView\nclass PageSpec { val p = new PageView }\n"),
+            ("src/test/lib/ToolsSpec.scala", "package lib\nimport lib.TextTools\nclass ToolsSpec { val t = new TextTools }\n")],
+        [("lib/tools.sh", "shout() {\n  echo\n}\ntext_tools() {\n  echo\n}\n"),
+            ("bin/page.sh", "render_page() {\n  echo \"$$(shout)\"\n}\n"),
+            ("test/page_test.sh", "source ../bin/page.sh\nrender_page\n"),
+            ("test/tools_test.sh", "source ../lib/tools.sh\ntext_tools\n")],
+        [("lib/tools.lua", "local M = {}\nfunction M.shout() return 1 end\nreturn M\n"),
+            ("app/page.lua", "local M = {}\nfunction M.render(a) return a.shout() end\nreturn M\n"),
+            ("spec/page_spec.lua", "local page = require('page')\npage.render(1)\n")],
+        [("lib/tools.ex", "defmodule TextTools do\n  def shout(a), do: a\nend\n"),
+            ("lib/page.ex", "defmodule PageView do\n  def render(a), do: a.shout()\nend\n"),
+            ("test/page_test.exs", "PageView.render(1)\n"),
+            ("test/tools_test.exs", "TextTools.module_info()\n")],
+        [("src/tools.erl", "-module(tools).\nshout(A) -> A.\n"),
+            ("src/page.erl", "-module(page).\nrender(M) -> M:shout(1).\n"),
+            ("test/page_tests.erl", "-module(page_tests).\na() -> page:render(tools).\n")],
+        [("lib/tools.blood", "pub struct TextTools { a: u64 }\npub fn TextTools.shout(t: TextTools) -> u64 { t.a }\n"),
+            ("web/page.blood", "pub fn render_page() -> u64 { make().shout() }\n"),
+            ("web/page_tests.blood", "test \"a\" { assert render_page() == 1 }\n"),
+            ("lib/tools_tests.blood", "test \"b\" { let _ = TextTools { a: 1 } }\n")],
+        [("lib/tools.zig", "pub fn shout(a: u8) u8 {\n    return a;\n}\n"),
+            ("app/page.zig", "pub fn render(a: anytype) u8 {\n    return a.shout();\n}\n"),
+            ("app/check.zig", "const page = @import(\"page.zig\");\ntest \"a\" {\n    _ = page.render(1);\n}\n")],
+        [("src/Tools.hs", "module Tools where\nshout :: Int -> Int\nshout a = a\n"),
+            ("src/Page.hs", "module Page where\nrender :: Int -> Int\nrender a = shout a\n"),
+            ("test/PageSpec.hs", "import Page\nmain = print (render 1)\n")],
+        [("src/tools.clj", "(defn shout [a] a)\n"),
+            ("src/page.clj", "(defn render [a] (shout a))\n"),
+            ("test/page_test.clj", "(render 1)\n")],
+        [("lib/tools.nim", "proc shout(a: int): int = a\n"),
+            ("lib/page.nim", "proc render(a: int): int = a.shout()\n"),
+            ("tests/test_page.nim", "import page\ndiscard render(1)\n")],
+    ]
+    let seen: Vec<Lang> = []
+    for set in sets {
+        let (path, _) = set[0]
+        let lang = lang_of(path) ?? Lang.Other
+        assert set.len() == 4 || !spec(lang).links
+        seen.push(lang)
+        never_silent(set)
+    }
+    // SQL and Terraform have no methods and links that can't be relied on: always "can't tell".
+    for (path, src) in [("a.sql", "create table shout (a int);\n"), ("a.tf", "variable \"shout\" {\n}\n")] {
+        let lang = lang_of(path) ?? Lang.Other
+        seen.push(lang)
+        let (_, err, code) = ask([scan(path, src, lang)], [path.clone()])
+        assert err.contains("  $path (")
+        assert code == 3
+    }
+    let langs: Vec<Lang> = [.Python, .Script, .C, .Cpp, .Java, .CSharp, .Dart, .Go, .Rust, .Ruby, .Php, .Kotlin, .Swift, .Scala, .Shell, .Lua,
+        .Elixir, .Erlang, .Blood, .Zig, .Haskell, .Lisp, .Sql, .Terraform, .Other]
+    for lang in langs { assert seen.contains(lang) }
+}
+
+test "other ways to use a changed file without naming it are not missed" {
+    let sets: Vec<Vec<(str, str)>> = [
+        // An extension property.
+        [("src/main/kotlin/lib/Tools.kt", "package app\n\nval String.loud: String get() = this\nfun textTools() = 1\n"),
+            ("src/main/kotlin/page/Page.kt", "package app\n\nfun renderPage() = \"a\".loud\n"),
+            ("src/test/kotlin/page/PageTest.kt", "package web\n\nimport app.renderPage\n\nfun a() { renderPage() }\n"),
+            ("src/test/kotlin/lib/ToolsTest.kt", "package lib\n\nimport app.textTools\n\nfun b() { textTools() }\n")],
+        // The same with a delegate.
+        [("src/main/kotlin/lib/Tools.kt", "package app\n\nval String.loud by lazy { 1 }\nfun textTools() = 1\n"),
+            ("src/main/kotlin/page/Page.kt", "package app\n\nfun renderPage() = \"a\".loud\n"),
+            ("src/test/kotlin/page/PageTest.kt", "package web\n\nimport app.renderPage\n\nfun a() { renderPage() }\n"),
+            ("src/test/kotlin/lib/ToolsTest.kt", "package lib\n\nimport app.textTools\n\nfun b() { textTools() }\n")],
+        // Java's name for a Kotlin property, and Kotlin's for a Java method.
+        [("src/main/kotlin/lib/Tools.kt", "package app\n\nval String.loud: String get() = this\nfun textTools() = 1\n"),
+            ("src/main/java/page/PageView.java", "package page;\npublic class PageView { String a = ToolsKt.getLoud(\"a\"); }\n"),
+            ("src/test/java/page/PageViewTest.java", "package page;\nclass PageViewTest { PageView p; }\n"),
+            ("src/test/kotlin/lib/ToolsTest.kt", "package lib\n\nimport app.textTools\n\nfun b() { textTools() }\n")],
+        // Inside a string.
+        [("App/TextTools.cs", "namespace App;\npublic static class TextTools { public static string Shout(this string a) { return a; } }\n"),
+            ("App/Page.cs", "namespace App;\npublic class Page { string s = $$\"{\"a\".Shout()}\"; }\n"),
+            ("App.Tests/PageTests.cs", "class PageTests { Page p; }\n"),
+            ("App.Tests/TextToolsTests.cs", "class TextToolsTests { string s = TextTools.Shout(null); }\n")],
+        // From a method with the same name.
+        [("App/TextTools.cs", "namespace App;\npublic static class TextTools { public static string Shout(this string a) { return a; } }\n"),
+            ("App/Page.cs", "namespace App;\npublic class Page { public string Shout() { return \"a\".Shout(); } }\n"),
+            ("App.Tests/PageTests.cs", "class PageTests { Page p; }\n"),
+            ("App.Tests/TextToolsTests.cs", "class TextToolsTests { string s = TextTools.Shout(null); }\n")],
+        // Another class with a method of that name is linked too.
+        [("App/TextTools.cs", "namespace App;\npublic static class TextTools { public static string Shout(this string a) { return a; } }\n"),
+            ("App/Page.cs", "namespace App;\npublic class Page { Bell b; string Render() { return \"a\".Shout(); } }\n"),
+            ("App.Tests/PageTests.cs", "class PageTests { Page p; }\n"),
+            ("App/Bell.cs", "namespace App;\npublic class Bell { public void Shout() { } }\n"),
+            ("App.Tests/TextToolsTests.cs", "class TextToolsTests { string s = TextTools.Shout(null); }\n")],
+        // Through a second extension method, which is linked to the changed one.
+        [("App/TextTools.cs", "namespace App;\npublic static class TextTools { public static string Shout(this string a) { return a; } }\n"),
+            ("App/Page.cs", "namespace App;\npublic class Page { string s = \"a\".Yell(); }\n"),
+            ("App.Tests/PageTests.cs", "class PageTests { Page p; }\n"),
+            ("App/MoreTools.cs", "namespace App;\npublic static class MoreTools { public static string Yell(this string a) { return TextTools.Shout(a); } }\n"),
+            ("App.Tests/TextToolsTests.cs", "class TextToolsTests { string s = TextTools.Shout(null); }\n")],
+        // A name of two letters.
+        [("App/TextTools.cs", "namespace App;\npublic static class TextTools { public static string Up(this string a) { return a; } }\n"),
+            ("App/Page.cs", "namespace App;\npublic class Page { string s = \"a\".Up(); }\n"),
+            ("App.Tests/PageTests.cs", "class PageTests { Page p; }\n"),
+            ("App.Tests/TextToolsTests.cs", "class TextToolsTests { string s = TextTools.Shout(null); }\n")],
+        // An attribute, used without the end of its name.
+        [("App/TextTools.cs", "namespace App;\npublic static class TextTools { public static string Shout(this string a) { return a; } }\npublic class LoudAttribute { }\n"),
+            ("App/Page.cs", "namespace App;\npublic class Page { [Loud] public int A; }\n"),
+            ("App.Tests/PageTests.cs", "class PageTests { Page p; }\n"),
+            ("App.Tests/TextToolsTests.cs", "class TextToolsTests { string s = TextTools.Shout(null); }\n")],
+        // A name of two letters, inside a string.
+        [("App/TextTools.cs", "namespace App;\npublic static class TextTools { public static string Up(this string a) { return a; } }\n"),
+            ("App/Page.cs", "namespace App;\npublic class Page { string s = $$\"{\"a\".Up()}\"; }\n"),
+            ("App.Tests/PageTests.cs", "class PageTests { Page p; }\n"),
+            ("App.Tests/TextToolsTests.cs", "class TextToolsTests { string s = TextTools.Shout(null); }\n")],
+        // A method added to a built-in type while running.
+        [("lib/tools.js", "String.prototype.shout = function () { return 1 }\nexport function textTools() { return 1 }\n"),
+            ("app/page.js", "export function render() { return 'a'.shout() }\n"),
+            ("tests/page.test.js", "import { render } from '../app/page'\nrender()\n"),
+            ("tests/tools.test.js", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // One made from a word.
+        [("lib/tools.rb", "class TextTools\nend\nString.define_method(\"shout\") { 1 }\n"),
+            ("lib/page.rb", "class PageView\n  def render(a)\n    a.shout\n  end\nend\n"),
+            ("test/page_test.rb", "require 'page'\nPageView.new\n"),
+            ("test/tools_test.rb", "require 'tools'\nTextTools.new\n")],
+        // An attribute that a method sets.
+        [("lib/tools.py", "class TextTools:\n    def __init__(self): self.volume = 1\n"),
+            ("app/page.py", "def render(a): return a.volume\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        // A C variable and a macro without a header.
+        [("lib/tools.c", "int loudness;\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "extern int loudness;\nint render(int a) { return loudness; }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // From another language.
+        [("lib/tools.c", "int shout(int a) { return a; }\nint text_tools(int a) { return a; }\n"),
+            ("app/page.py", "import ctypes\ndef render(): return ctypes.CDLL('x').shout(1)\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // A function and a method share the name, and another function of that name is linked.
+        [("lib/tools.py", "class TextTools:\n    def shout(self): return 1\ndef shout(): return 1\n"),
+            ("app/page.py", "from lib.bell import shout\ndef render(a): return a.shout() + shout()\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("lib/bell.py", "def shout(): return 2\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        // In the template of a component.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nexport const plugin = { shout() { return 1 } }\n"),
+            ("app/PageView.vue", "<template><p>{{ $$shout() }}</p></template>\n<script>\nexport function render() { return 1 }\n</script>\n"),
+            ("tests/page.test.ts", "import { render } from '../app/PageView.vue'\nrender()\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+    ]
+    for set in sets { never_silent(set) }
+    // An operator and an initializer have no name to look for, so the file itself is named.
+    for (path, src) in [("src/a.cs", "class Sum { public static Sum operator +(Sum a, Sum b) { return a; } }\n"), ("src/a.kt", "class Sum\noperator fun Sum.plus(a: Sum) = a\n"),
+        ("src/a.swift", "struct Sum { }\nextension String {\n    init(sum: Int) { self = \"\" }\n}\n"), ("src/a.swift", "struct Sum { }\nfunc + (a: Sum, b: Sum) -> Sum { return a }\n")] {
+        let lang = lang_of(path) ?? Lang.Other
+        let (out, err, code) = ask([scan(path, src, lang), scan("src/SumTests.${path.split(".")[1]}", "class SumTests { var s = Sum() }\n", lang)], [path.clone()])
+        assert err.contains("  $path (defines an operator")
+        assert code == 3
+    }
+}
+
+test "a link to a file for another name doesn't explain a name" {
+    let sets: Vec<Vec<(str, str)>> = [
+        // The name is private in the linked file, and the link is for another name.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nexport class A { shout() { return 1 } }\n"),
+            ("app/page.ts", "import { ring } from '../lib/bell'\nexport function render(c: any) { ring(); const { shout } = c; return shout() }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("lib/bell.ts", "export function ring() { return 1 }\nfunction shout() { return 2 }\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // After a dot, a name can belong to anything.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nfunction shout() { return 1 }\nString.prototype.shout = shout\n"),
+            ("app/page.ts", "import { ring } from '../lib/bell'\nexport function render(c: any) { ring(); return 'a'.shout() }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("lib/bell.ts", "export function ring() { return 1 }\nfunction shout() { return 2 }\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // The same in Python.
+        [("lib/tools.py", "class TextTools: pass\ndef shout(): return 1\nHOOKS.shout = shout\n"),
+            ("app/page.py", "from lib.bell import ring\ndef render(a): return ring() + a.shout()\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("lib/bell.py", "def ring(): return 1\ndef shout(): return 2\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        // Two files have the name that the import is for, and only one of them is linked.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nexport class A { shout() { return 1 } }\n"),
+            ("app/page.ts", "import { shout } from './deep/bell'\nexport function render() { return shout() }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("lib/bell.ts", "export function shout() { return 2 }\n"),
+            ("app/deep/bell.ts", "import { A } from '../../lib/tools'\nexport const { shout } = new A()\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // Rust: a private function of the linked file.
+        [("src/text/tools.rs", "pub struct TextTools {}\npub fn shout() -> u8 { 1 }\n"),
+            ("src/page.rs", "use crate::bell::ring;\nuse crate::prelude::*;\npub fn render() -> u8 { ring() + shout() }\n"),
+            ("tests/page.rs", "use app::page::render;\nfn a() { render(); }\n"),
+            ("src/bell.rs", "pub fn ring() -> u8 { 1 }\nfn shout() -> u8 { 2 }\n"),
+            ("tests/tools.rs", "use app::tools::TextTools;\nfn b() { TextTools {}; }\n")],
+    ]
+    for set in sets { never_silent(set) }
+}
+
+test "fields and members of objects are found however their name is said" {
+    let sets: Vec<Vec<(str, str)>> = [
+        // A method of an object literal.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nexport const plugin = { shout() { return 1 } }\n"),
+            ("app/page.ts", "export function render(ctx: any) { const { shout } = ctx; return shout() }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // A class field.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nexport class A { volume = 1 }\n"),
+            ("app/page.ts", "export function render(ctx: any) { const { volume } = ctx; return volume }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // A class field without a value, after a method.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nexport class A {\n  run(a: number) { return a }\n  private volume?: number\n}\n"),
+            ("app/page.ts", "export function render(ctx: any) { const { volume } = ctx; return volume }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // A property made by a constructor's parameter.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nexport class A { constructor(public readonly volume: number) {} }\n"),
+            ("app/page.ts", "export function render(ctx: any) { const { volume } = ctx; return volume }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // A member of an interface, and one set from outside.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nexport interface A { name: string; volume: number }\n"),
+            ("app/page.ts", "export function render(ctx: any) { const { volume } = ctx; return volume }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // Set on something else.
+        [("lib/tools.ts", "export function textTools() { return 1 }\nwindow.volume = 1\n"),
+            ("app/page.ts", "export function render(ctx: any) { const { volume } = ctx; return volume }\n"),
+            ("tests/page.test.ts", "import { render } from '../app/page'\nrender(1)\n"),
+            ("tests/tools.test.ts", "import { textTools } from '../lib/tools'\ntextTools()\n")],
+        // A Python class attribute, named in a string.
+        [("lib/tools.py", "class TextTools:\n    volume = 1\n"),
+            ("app/page.py", "def render(a): return getattr(a, 'volume')\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        // One that a method sets, with a type.
+        [("lib/tools.py", "class TextTools:\n    def __init__(self):\n        self.volume: int = 1\n"),
+            ("app/page.py", "def render(a): return getattr(a, 'volume')\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        // Two at once.
+        [("lib/tools.py", "class TextTools:\n    def __init__(self):\n        self.pitch, self.volume = 1, 2\n"),
+            ("app/page.py", "def render(a): return getattr(a, 'volume')\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        // As a keyword argument.
+        [("lib/tools.py", "class TextTools:\n    volume: int\n"),
+            ("app/page.py", "def render(a): return a(volume=1)\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        // A Ruby reader made from a symbol.
+        [("lib/tools.rb", "class TextTools\n  attr_reader :volume\nend\n"),
+            ("lib/page.rb", "class PageView\n  def render(a)\n    a.send(:volume)\n  end\nend\n"),
+            ("test/page_test.rb", "require 'page'\nPageView.new\n"),
+            ("test/tools_test.rb", "require 'tools'\nTextTools.new\n")],
+        // A property in the head of a Kotlin class.
+        [("src/main/kotlin/lib/Tools.kt", "package app\n\ndata class TextTools(val volume: Int)\n"),
+            ("src/main/kotlin/page/Page.kt", "package app\n\nfun renderPage() = make().copy(volume = 2)\n"),
+            ("src/test/kotlin/page/PageTest.kt", "package web\n\nimport app.renderPage\n\nfun a() { renderPage() }\n"),
+            ("src/test/kotlin/lib/ToolsTest.kt", "package lib\n\nimport app.TextTools\n\nfun b() { TextTools(1) }\n")],
+    ]
+    for set in sets { never_silent(set) }
+}
+
+test "a file with methods that are called without their name is named itself" {
+    let test_py = "from lib.tools import TextTools\ndef test_b(): TextTools()\n"
+    for body in ["def __add__(self, o): return 1", "def __eq__(self, o): return True", "def __len__(self): return 1", "async def __aenter__(self): return 1", "__radd__ = None"] {
+        let files: Vec<Source> = [
+            scan("app/page.py", "def render(a): return a + a\n", .Python),
+            scan("lib/tools.py", "class TextTools:\n    $body\n", .Python),
+            scan("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n", .Python),
+            scan("tests/test_tools.py", test_py, .Python),
+        ]
+        let (out, err, code) = ask(files, ["lib/tools.py"])
+        assert out == "1\ttests/test_tools.py\n"
+        assert err.contains("  lib/tools.py (defines an operator")
+        assert code == 3
+    }
+    let plain: Vec<Source> = [scan("lib/tools.py", "__all__ = []\nclass TextTools:\n    def __init__(self): pass\n", .Python), scan("tests/test_tools.py", test_py, .Python)]
+    expect(plain, "lib/tools.py", "1\ttests/test_tools.py\n", [])
+    for (path, src) in [("a.rs", "impl Add for Sum {\n    fn add(self, o: Sum) -> Sum { o }\n}\n"), ("a.php", "<?php\nclass Sum {\n    public function __get($$a) { return 1; }\n}\n"),
+        ("a.ts", "export class Sum {\n  *[Symbol.iterator]() { yield 1 }\n}\n"), ("a.cs", "class Sum { public int this[int i] { get { return 1; } } }\n"),
+        ("a.swift", "struct Sum {\n    subscript(i: Int) -> Int { return i }\n}\n"), ("a.rb", "class Sum\n  def >(o)\n    true\n  end\nend\n"),
+        ("a.scala", "class Sum {\n  def ::(o: Sum) = o\n}\n"), ("a.ex", "defmodule Sum do\n  def a <> b do\n    a\n  end\nend\n")] {
+        assert scan(path, src, lang_of(path) ?? Lang.Other).words.nameless
+    }
+    for (path, src) in [("a.rs", "fn total(a: u8) -> u8 { a.add(1) }\n"), ("a.ts", "export function sum(a: any) { return a[Symbol.iterator]() }\n"), ("a.cs", "class Sum { int A() { return this.b[1]; } }\n")] {
+        assert !scan(path, src, lang_of(path) ?? Lang.Other).words.nameless
+    }
+}
+
+test "definitions in forms that are not listed are found too" {
+    let sets: Vec<Vec<(str, str)>> = [
+        // A macro.
+        [("lib/tools.h", "#define LOUD 1\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#include \"all.h\"\nint render(int a) { return LOUD; }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // A macro with arguments, in C.
+        [("lib/tools.c", "#define LOUD(a) 1\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#include \"all.h\"\nint render(int a) { return LOUD(a); }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // The same in C++, indented and over two lines.
+        [("lib/tools.cc", "#ifndef X\n#  define LOUD(a) \\\n  loudness(a)\n#endif\nint text_tools(int a) { return a; }\n"),
+            ("app/page.cc", "#include \"all.h\"\nint render(int a) { return LOUD(a); }\n"),
+            ("tests/page_test.cc", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.cc", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // A name that a macro makes.
+        [("lib/tools.h", "#define MAKE(n) int n##_shout(int a) { return a; }\nMAKE(loud)\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#include \"all.h\"\nint render(int a) { return loud_shout(a); }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // The name of a typedef after its brace.
+        [("lib/tools.h", "typedef struct {\n  int volume;\n} loud_t;\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#include \"all.h\"\nint render(int a) { return sizeof(loud_t); }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // Two of them, one a pointer.
+        [("lib/tools.h", "typedef enum { A } calm_t, *loud_t;\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#include \"all.h\"\nint render(int a) { return sizeof(loud_t); }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // Inside a function pointer.
+        [("lib/tools.h", "typedef int (*loud_fn)(int);\nint text_tools(int a) { return a; }\n"),
+            ("app/page.cc", "#include \"all.h\"\nint render(int a) { return sizeof(loud_fn); }\n"),
+            ("tests/page_test.cc", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.cc", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // A function pointer that is a variable.
+        [("lib/tools.h", "int (*loud_fn)(int) = 0;\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#include \"all.h\"\nint render(int a) { return loud_fn(1); }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // An array type.
+        [("lib/tools.h", "typedef int loud_t[4];\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#include \"all.h\"\nint render(int a) { return sizeof(loud_t); }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // Java enum constants with arguments.
+        [("src/main/java/lib/Mood.java", "package lib;\npublic enum Mood {\n    ANGRY(1),\n    CALM(2);\n    Mood(int a) { }\n}\n"),
+            ("src/main/java/app/Page.java", "package app;\npublic class Page { int f(Q a) { switch (a.mood()) { case CALM: return 1; } return 0; } }\n"),
+            ("src/test/java/app/PageTest.java", "package app;\nimport app.Page;\nclass PageTest { Page p; }\n"),
+            ("src/test/java/lib/MoodTest.java", "package lib;\nimport lib.Mood;\nclass MoodTest { Mood m; }\n")],
+        // On one line.
+        [("src/main/java/lib/Mood.java", "package lib;\npublic enum Mood {\n    ANGRY(1), CALM(2) { int b() { return 1; } };\n    Mood(int a) { }\n}\n"),
+            ("src/main/java/app/Page.java", "package app;\npublic class Page { int f(Q a) { switch (a.mood()) { case CALM: return 1; } return 0; } }\n"),
+            ("src/test/java/app/PageTest.java", "package app;\nimport app.Page;\nclass PageTest { Page p; }\n"),
+            ("src/test/java/lib/MoodTest.java", "package lib;\nimport lib.Mood;\nclass MoodTest { Mood m; }\n")],
+        // The same in Kotlin.
+        [("src/main/kotlin/lib/Mood.kt", "package lib\n\nenum class Mood(val x: Int) {\n  ANGRY(1),\n  CALM(2);\n}\n"),
+            ("src/main/kotlin/page/Page.kt", "package page\n\nfun renderPage(a: Any) = a == CALM\n"),
+            ("src/test/kotlin/page/PageTest.kt", "package web\n\nimport page.renderPage\n\nfun a() { renderPage(1) }\n"),
+            ("src/test/kotlin/lib/MoodTest.kt", "package x\n\nimport lib.Mood\n\nfun b(m: Mood) { }\n")],
+        // A Scala method on the line of its class.
+        [("src/main/lib/Tools.scala", "package lib\nclass TextTools\nobject I {\n implicit class R(s: String) { def shout(b: Int): Int = 1 }\n}\n"),
+            ("src/main/page/Page.scala", "package page\nclass PageView {\n  def render(a: Any) = a shout b\n}\n"),
+            ("src/test/page/PageSpec.scala", "package page\nimport page.PageView\nclass PageSpec { val p = new PageView }\n"),
+            ("src/test/lib/ToolsSpec.scala", "package lib\nimport lib.TextTools\nclass ToolsSpec { val t = new TextTools }\n")],
+        // Ruby's `alias` without symbols.
+        [("lib/tools.rb", "class TextTools\nend\nclass String\n  def yell\n    1\n  end\n  alias shout yell\nend\n"),
+            ("lib/page.rb", "class PageView\n  def render(a)\n    a.shout\n  end\nend\n"),
+            ("test/page_test.rb", "require 'page'\nPageView.new\n"),
+            ("test/tools_test.rb", "require 'tools'\nTextTools.new\n")],
+        // A type named with `using`.
+        [("lib/tools.h", "using loud_t = int;\nint text_tools(int a) { return a; }\n"),
+            ("app/page.cc", "#include \"all.h\"\nint render(int a) { return sizeof(loud_t); }\n"),
+            ("tests/page_test.cc", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.cc", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // A variable after `extern`.
+        [("lib/tools.h", "extern int (*loudness)(int);\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#include \"all.h\"\nint render(int a) { return loudness(1); }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // A name that a macro uses.
+        [("lib/tools.h", "int loudness(int a);\n#define RING(a) loudness(a)\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#include \"all.h\"\nint render(int a) { return loudness(1); }\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // Fields named in one string.
+        [("lib/tools.py", "class TextTools: pass\nP = namedtuple('P', 'pitch volume')\n"),
+            ("app/page.py", "def render(a): return a.volume\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        // Said in a string too.
+        [("lib/tools.py", "class TextTools: pass\nP = namedtuple('P', 'pitch, volume')\n"),
+            ("app/page.py", "def render(a): return getattr(a, 'volume')\n"),
+            ("tests/test_page.py", "from app.page import render\ndef test_a(): render(1)\n"),
+            ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n")],
+        // The use is in a macro too.
+        [("lib/tools.c", "int shout(int a) { return a; }\nint text_tools(int a) { return a; }\n"),
+            ("app/page.h", "#define RENDER(a) shout(a)\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return RENDER(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+        // Under a condition of the preprocessor.
+        [("lib/tools.h", "#define LOUD 1\nint text_tools(int a) { return a; }\n"),
+            ("app/page.c", "#if LOUD\nint render(int a) { return 1; }\n#endif\n"),
+            ("tests/page_test.c", "#include \"../app/page.h\"\nint main() { return render(1); }\n"),
+            ("tests/tools_test.c", "#include \"../lib/tools.h\"\nint main() { return text_tools(1); }\n")],
+    ]
+    for set in sets { never_silent(set) }
+}
+
+test "a name that the changed file only imports, or a word of the language, is no reason to doubt" {
+    let files: Vec<Source> = [
+        scan("lib/tools.py", "from outside import helper\ndef text_tools():\n    if helper(): return None\n", .Python),
+        scan("tests/test_other.py", "from outside import helper\ndef test_a():\n    if helper(): return None\n", .Python),
+        scan("tests/test_tools.py", "from lib.tools import text_tools\ndef test_b(): text_tools()\n", .Python),
+    ]
+    expect(files, "lib/tools.py", "1\ttests/test_tools.py\n", [])
+}
+
+test "a name that a file defines itself or gets through a link is no reason to doubt" {
+    let files: Vec<Source> = [
+        scan("App.Tests/OwnTests.cs", "class OwnTests { string Shout() { return null; } void A() { Shout(); this.Shout(); } }\n", .CSharp),
+        scan("App.Tests/TextToolsTests.cs", "class TextToolsTests { string s = TextTools.Shout(null); }\n", .CSharp),
+        scan("App/TextTools.cs", "public static class TextTools { public static string Shout(this string a) { return a; } }\n", .CSharp),
+        scan("lib/loud.py", "def shout(): return 1\n", .Python),
+        scan("lib/soft.py", "def shout(): return 2\n", .Python),
+        scan("tests/test_loud.py", "from lib.loud import shout\nshout()\n", .Python),
+        scan("tests/test_soft.py", "from lib.soft import shout\nshout()\n", .Python),
+    ]
+    let (out, err, code) = ask(files[0..3].to_vec(), ["App/TextTools.cs"])
+    assert out == "1\tApp.Tests/TextToolsTests.cs\n"
+    assert err == "" && code == 0
+    expect(files[3..7].to_vec(), "lib/loud.py", "1\ttests/test_loud.py\n", [])
+}
+
+/// Asserts what is listed, and which files are named as "can't tell" because of a missing link.
+priv fn expect(files: Vec<Source>, changed: str, listed: str, doubtful: Vec<str>) {
+    let (out, err, code) = ask(files, [changed.clone()])
+    assert out == listed
+    let said = if doubtful.len() == 0 { "" } else { "Can't tell for:\n" }
+    for p in doubtful { said.push(if is_test_path(p) { "  $p ($DOUBT)\n" } else { "  $p ($MAYBE)\n" }) }
+    if doubtful.len() > 0 { said.push("Run all tests to be sure.\n") }
+    assert err == said
+    assert code == (if doubtful.len() == 0 { 0u8 } else { 3u8 })
+}
+
+test "a missing link between two source files is said for the tests behind it" {
+    let py: Vec<Source> = [
+        scan("app/__init__.py", "from .core import run_it\n", .Python),
+        scan("app/core.py", "def run_it(): return 1\n", .Python),
+        scan("app/far.py", "def distant(): return 1\n", .Python),
+        scan("app/web.py", "import app\ndef serve(): return app.run_it()\n", .Python),
+        scan("tests/test_core.py", "from app.core import run_it\ndef test_c(): run_it()\n", .Python),
+        scan("tests/test_far.py", "from app.far import distant\ndef test_f(): distant()\n", .Python),
+        scan("tests/test_web.py", "from app.web import serve\ndef test_s(): serve()\n", .Python),
+    ]
+    expect(py, "app/core.py", "1\ttests/test_core.py\n", ["app/web.py", "tests/test_web.py"])
+    // The missing link leads to app/__init__.py, which doesn't use this one.
+    expect(py, "app/far.py", "1\ttests/test_far.py\n", [])
+    let ts: Vec<Source> = [
+        scan("src/core.ts", "export function runIt() { return 1 }\n", .Script),
+        scan("src/index.ts", "export { runIt } from \"./core\"\n", .Script),
+        scan("src/web.ts", "import * as lib from \"./index\"\nexport function serve() { return lib.runIt() }\n", .Script),
+        scan("tests/core.test.ts", "import { runIt } from \"../src/core\"\nrunIt()\n", .Script),
+        scan("tests/web.test.ts", "import { serve } from \"../src/web\"\nserve()\n", .Script),
+    ]
+    expect(ts, "src/core.ts", "1\ttests/core.test.ts\n", ["src/web.ts", "tests/web.test.ts"])
+}
+
+test "values that are not listed as definitions" {
+    let settings = scan("app/settings.py", "LIMIT = 5\ndef load(): return LIMIT\n", .Python)
+    let both = scan("tests/test_settings.py", "from app.settings import load\ndef test_l(): assert load() == 5\n", .Python)
+    let priced = scan("tests/test_price.py", "from app.price import price\ndef test_p(): assert price() == 10\n", .Python)
+    for taking in ["from app.settings import LIMIT\ndef price(): return LIMIT * 2\n", "from app import settings\ndef price(): return settings.LIMIT\n",
+        "from . import settings\ndef price(): return settings.LIMIT\n", "from app import version, settings\ndef price(): return settings.LIMIT + version()\n"] {
+        let files: Vec<Source> = [scan("app/__init__.py", "def version(): return 1\n", .Python), scan("app/price.py", taking, .Python), settings.clone(), priced.clone(), both.clone()]
+        expect(files, "app/settings.py", "1\ttests/test_settings.py\n", ["app/price.py", "tests/test_price.py"])
+    }
+    let ts: Vec<Source> = [
+        scan("src/price.ts", "import limit from './settings'\nexport function price() { return limit * 2 }\n", .Script),
+        scan("src/settings.ts", "export default 5\nexport function load() { return 5 }\n", .Script),
+        scan("tests/price.test.ts", "import { price } from '../src/price'\nprice()\n", .Script),
+        scan("tests/settings.test.ts", "import { load } from '../src/settings'\nload()\n", .Script),
+    ]
+    expect(ts, "src/settings.ts", "1\ttests/settings.test.ts\n", ["src/price.ts", "tests/price.test.ts"])
+    for values in ["var Limit = 5\n", "var (\n\tOther, Limit int\n)\n", "const (\n\tOther = 4\n\tLimit = 5\n)\n"] {
+        let go: Vec<Source> = [
+            scan("cfg/cfg.go", "package cfg\n\n${values}\nfunc Load() int { return Limit }\n", .Go),
+            scan("cfg/cfg_test.go", "package cfg\n\nfunc TestL() { Load() }\n", .Go),
+            scan("cfg/more.go", "package cfg\n\nfunc Extra() int { return 1 }\n", .Go),
+            scan("web/web.go", "package web\n\nimport \"app/cfg\"\n\nfunc Price() int { return cfg.Limit * cfg.Extra() }\n", .Go),
+            scan("web/web_test.go", "package web\n\nfunc TestP() { Price() }\n", .Go),
+        ]
+        expect(go, "cfg/cfg.go", "1\tcfg/cfg_test.go\n", ["web/web.go", "web/web_test.go"])
+        expect(go, "cfg/more.go", "2\tweb/web_test.go\n", [])
+    }
+    // The root package is imported by a path that no folder has.
+    for (line, taken) in [("import \"x.org/shop/v2\"", "shop.Limit"), ("import other \"x.org/shop\"", "other.Limit"), ("import \"x.org/shop\"", "shop.Extra()")] {
+        let root: Vec<Source> = [
+            scan("limit.go", "package shop\n\nvar Limit = 5\n\nfunc Extra() int { return Limit }\n\nfunc Load() int { return Limit }\n", .Go),
+            scan("limit_test.go", "package shop\n\nfunc TestL() { Load() }\n", .Go),
+            scan("time/time.go", "package time\n\nfunc Now() int { return time.Limit }\n", .Go),
+            scan("time/time_test.go", "package time\n\nfunc TestN() { Now() }\n", .Go),
+            scan("web/web.go", "package web\n\n$line\n\nfunc Price() int { return $taken }\n", .Go),
+            scan("web/web_test.go", "package web\n\nfunc TestP() { Price() }\n", .Go),
+        ]
+        expect(root, "limit.go", "1\tlimit_test.go\n", ["time/time.go", "time/time_test.go", "web/web.go", "web/web_test.go"])
+    }
+    let short: Vec<Source> = [
+        scan("cfg/cfg.go", "package cfg\n\nvar ID = 5\n\nfunc Load() int { return ID }\n", .Go),
+        scan("cfg/cfg_test.go", "package cfg\n\nfunc TestL() { Load() }\n", .Go),
+        scan("web/web.go", "package web\n\nimport \"app/cfg\"\n\nfunc Price() int { return cfg.ID }\n", .Go),
+        scan("web/web_test.go", "package web\n\nfunc TestP() { Price() }\n", .Go),
+    ]
+    expect(short, "cfg/cfg.go", "1\tcfg/cfg_test.go\n", ["web/web.go", "web/web_test.go"])
+    let rust: Vec<Source> = [
+        scan("src/cfg.rs", "pub(crate) const LIMIT: u8 = 5;\npub fn load() -> u8 { LIMIT }\n", .Rust),
+        scan("src/web.rs", "use crate::cfg::LIMIT;\npub fn price() -> u8 { LIMIT }\n", .Rust),
+        scan("tests/cfg.rs", "use app::cfg::load;\nfn a() { load(); }\n", .Rust),
+        scan("tests/web.rs", "use app::web::price;\nfn a() { price(); }\n", .Rust),
+    ]
+    expect(rust, "src/cfg.rs", "1\ttests/cfg.rs\n", ["src/web.rs", "tests/web.rs"])
+    let kotlin: Vec<Source> = [
+        scan("src/main/cfg/Cfg.kt", "package cfg\n\ninternal val LIMIT: Int = 5\nfun load() = LIMIT\n", .Kotlin),
+        scan("src/main/web/Web.kt", "package web\n\nimport cfg.LIMIT\n\nfun price() = LIMIT\n", .Kotlin),
+        scan("src/test/cfg/CfgTest.kt", "package cfg\n\nimport cfg.load\n\nfun a() { load() }\n", .Kotlin),
+        scan("src/test/web/WebTest.kt", "package web\n\nimport web.price\n\nfun b() { price() }\n", .Kotlin),
+    ]
+    expect(kotlin, "src/main/cfg/Cfg.kt", "1\tsrc/test/cfg/CfgTest.kt\n", ["src/main/web/Web.kt", "src/test/web/WebTest.kt"])
+}
+
+test "a change to what a package passes on is said for those who take it from there" {
+    let files: Vec<Source> = [
+        scan("app/__init__.py", "from .core import run_it\ndef version(): return 1\n", .Python),
+        scan("app/core.py", "def run_it(): return 1\n", .Python),
+        scan("tests/test_run.py", "from app import run_it\nrun_it()\n", .Python),
+        scan("tests/test_version.py", "from app import version\nversion()\n", .Python),
+    ]
+    expect(files, "app/__init__.py", "1\ttests/test_version.py\n", ["tests/test_run.py"])
+}
+
+test "a configuration file that a change reaches is said, as its fixtures have no link" {
+    let files: Vec<Source> = [
+        scan("app/__init__.py", "", .Python),
+        scan("app/factory.py", "def create_app(): return 1\n", .Python),
+        scan("app/other.py", "def other(): return 1\n", .Python),
+        scan("tests/conftest.py", "import pytest\nfrom app.factory import create_app\n@pytest.fixture\ndef client(): return create_app()\n", .Python),
+        scan("tests/test_factory.py", "from app.factory import create_app\ndef test_f(): assert create_app() == 1\n", .Python),
+        scan("tests/test_home.py", "def test_home(client): assert client == 1\n", .Python),
+        scan("tests/test_other.py", "from app.other import other\nother()\n", .Python),
+    ]
+    let (out, err, code) = ask(files, ["app/factory.py"])
+    assert out == "1\ttests/conftest.py\n1\ttests/test_factory.py\n"
+    assert err == "Can't tell for:\n  tests/conftest.py (a configuration file acts on others without a link)\n  tests/test_home.py ($DOUBT)\nRun all tests to be sure.\n"
+    assert code == 3
+    let (_, once, _) = ask(files, ["app/factory.py", "tests/conftest.py"])
+    assert once == err
+    expect(files, "app/other.py", "1\ttests/test_other.py\n", [])
+}
+
+test "a name of the project that is mentioned without a link is said" {
+    // Each: the changed file, a test that is linked to it, and one of the same package or crate that is not.
+    let sets: Vec<Vec<(str, str)>> = [
+        [("src/main/java/org/cli/GnuParser.java", "package org.cli;\npublic class GnuParser { }\n"),
+            ("src/test/java/org/cli/bug/BugsTest.java", "package org.cli.bug;\nimport org.cli.GnuParser;\nclass BugsTest { GnuParser p; }\n"),
+            ("src/test/java/org/cli/GnuParserTest.java", "package org.cli;\nclass GnuParserTest { GnuParser p; }\n")],
+        [("src/main/kotlin/com/shop/cart/Total.kt", "package com.shop.cart\nfun totalPrice() = 1\n"),
+            ("src/test/kotlin/com/shop/web/WebTest.kt", "package com.shop.web\nimport com.shop.cart.totalPrice\nfun a() { totalPrice() }\n"),
+            ("src/test/kotlin/com/shop/cart/TotalTest.kt", "package com.shop.cart\nfun b() { totalPrice() }\n")],
+        [("src/main/scala/shop/Cart.scala", "package shop\nclass Cart { }\n"),
+            ("src/test/scala/web/WebSpec.scala", "package web\nimport shop.Cart\nclass WebSpec { val c = new Cart }\n"),
+            ("src/test/scala/shop/CartSpec.scala", "package shop\nclass CartSpec { val c = new Cart }\n")],
+        [("src/price.rs", "pub fn total_price() -> u8 { 1 }\n"),
+            ("tests/direct.rs", "use shop::price::total_price;\n#[test]\nfn a() { total_price(); }\n"),
+            ("tests/glob.rs", "use shop::*;\n#[test]\nfn b() { total_price(); }\n"),
+            ("src/lib.rs", "pub mod price;\npub use price::*;\n")],
+        [("src/impl.c", "int store_open(int a) { return a; }\n"),
+            ("test/direct_test.c", "#include \"../src/impl.c\"\nint main() { return store_open(1); }\n"),
+            ("test/api_test.c", "#include <api.h>\nint main() { return store_open(1); }\n")],
+        // Two classes of one name: which one is meant is not known.
+        [("App/Url.cs", "namespace App { public class Url { } }\n"),
+            ("Other/Url.cs", "namespace Other { public class Url { } }\n"),
+            ("App.Tests/OneTests.cs", "class OneTests { Url u; }\n")],
+    ]
+    for set in sets {
+        let files: Vec<Source> = [scan(path, src, lang_of(path) ?? Lang.Other) for (path, src) in set]
+        let (out, err, code) = ask(files, [files[0].path.clone()])
+        assert code == 3
+        assert err.contains("  ${files[2].path} ($DOUBT)\n")
+        if !(files[0].lang is .CSharp) { assert out == "1\t${files[1].path}\n" }
+    }
+    // A name that the file defines itself, or that a link explains, is no reason to doubt.
+    let clear: Vec<Source> = [
+        scan("src/main/a/Cart.java", "package a;\npublic class Cart { }\n", .Java),
+        scan("src/main/b/Cart.java", "package b;\npublic class Cart { }\n", .Java),
+        scan("src/test/x/OneTest.java", "package x;\nimport a.Cart;\nclass OneTest { Cart c; }\n", .Java),
+        scan("src/test/x/TwoTest.java", "package x;\nimport b.Cart;\nclass TwoTest { Cart c; }\n", .Java),
+        scan("src/test/y/OwnTest.java", "package y;\nclass OwnTest { }\nclass Cart { }\n", .Java),
+    ]
+    expect(clear, "src/main/a/Cart.java", "1\tsrc/test/x/OneTest.java\n1\tsrc/test/x/TwoTest.java\n", [])
+}
+
+test "configuration files" {
+    for path in ["conftest.py", "a/conftest.py", "setup.py", "noxfile.py", "vite.config.ts", "a/jest.config.js", "jest.setup.ts", "vitest.setup.mts", "gulpfile.js",
+        "build.rs", "a/build.gradle.kts", "Package.swift", "a.rake", "a.gemspec", "mix.exs", "build.zig", "package.blood"] {
+        assert is_config(path)
+    }
+    for path in ["config.py", "setup.ts", "a/config.ts", "myconftest.py", "rebuild.rs", "a.kts", "a.rb", "remix.exs"] { assert !is_config(path) }
+}
+
+test "changed paths are understood as git, a shell or a person writes them" {
+    let files = project()
+    for path in ["./a.py", "x/../a.py", "a.py\r", "\"a.py\"", "/home/me/app/a.py", "../app/a.py"] {
+        let (out, err, code) = ask(files, [path.clone(), "", "a.py"])
+        assert out == "1\ttests/test_a.py\n2\ttests/test_b.py\n"
+        assert err == ""
+        assert code == 0
+    }
+    let (out, _, _) = ask(files, [r#""caf\303\251.py""#])
+    assert out == "1\ttests/test_c.py\n"
+    for path in ["../other/a.py", "x/../../a.py", "/etc/passwd", "/home/me/apple/a.py"] {
+        let (rest, err, code) = ask(files, [path.clone(), "a.py"])
+        assert rest == "1\ttests/test_a.py\n2\ttests/test_b.py\n"
+        assert err == "Not in the project: $path\nRun all tests to be sure.\n"
+        assert code == 3
+    }
+    let r = affected(files, link(files), ["packages/app/a.py", "b.py"], "packages/app/", "/home/me")
+    assert r.list() == "1\ttests/test_a.py\n1\ttests/test_b.py\n"
+    assert r.code() == 0
+}
+
+test "git's quoted form" {
+    assert unquote(r#""a\tb\"c\\d\n""#) == "a\tb\"c\\d\n"
+    assert unquote("a\\b") == "a\\b"
+    assert unquote("\"") == "\""
+}
+
+test "any changed path ends without a trap" (seed: u64, mut random: std.Tape) {
+    let parts = ["\"", "\\", "3", "7", "777", ".", "..", "/", "a", "\r", "\n", "\u{e9}", " ", "a.py"]
+    let path = ""
+    for _ in 0..random.pick(12) { path.push(parts[random.pick(parts.len())]) }
+    let (_, _, code) = ask(project(), [path])
+    assert code == 0 || code == 3
+}
+
+test "every language whose links are trusted links two small files" {
+    let pairs: Vec<(str, str, str, str)> = [
+        ("lib/store.py", "class StoreBox: pass\n", "tests/test_store.py", "from lib.store import StoreBox\nStoreBox()\n"),
+        ("lib/store.ts", "export class StoreBox {}\n", "tests/store.test.ts", "import { StoreBox } from '../lib/store'\nnew StoreBox()\n"),
+        ("lib/store.c", "int store_open(int a) { return a; }\n", "tests/store_test.c", "#include \"../lib/store.h\"\nint main() { return store_open(1); }\n"),
+        ("lib/store.h", "class StoreBox { };\n", "tests/store_test.cc", "#include \"lib/store.h\"\nint main() { StoreBox b; }\n"),
+        ("src/main/java/app/StoreBox.java", "package app;\npublic class StoreBox { }\n", "src/test/java/web/StoreBoxTest.java", "package web;\nimport app.StoreBox;\nclass StoreBoxTest { StoreBox b; }\n"),
+        ("App/StoreBox.cs", "namespace App { public class StoreBox { } }\n", "App.Tests/StoreBoxTests.cs", "using App;\nclass StoreBoxTests { StoreBox b; }\n"),
+        ("lib/store.dart", "class StoreBox { }\n", "test/store_test.dart", "import 'package:app/store.dart';\nvoid main() { StoreBox(); }\n"),
+        ("store/store.go", "package store\n\nfunc OpenBox() {}\n", "web/web_test.go", "package web\n\nimport \"app/store\"\n\nfunc TestA() { store.OpenBox() }\n"),
+        ("src/store.rs", "pub struct StoreBox {}\n", "tests/web.rs", "use app::store::StoreBox;\nfn a() { StoreBox {}; }\n"),
+        ("lib/store.rb", "class StoreBox\nend\n", "test/store_test.rb", "require 'store'\nStoreBox.new\n"),
+        ("src/StoreBox.php", "<?php\nclass StoreBox { }\n", "tests/StoreBoxTest.php", "<?php\nuse App\\StoreBox;\nnew StoreBox();\n"),
+        ("src/main/StoreBox.kt", "package app\nclass StoreBox { }\n", "src/test/StoreBoxTest.kt", "package web\nimport app.StoreBox\nval b = StoreBox()\n"),
+        ("Sources/StoreBox.swift", "class StoreBox { }\n", "Tests/StoreBoxTests.swift", "import App\nlet b = StoreBox()\n"),
+        ("src/main/StoreBox.scala", "package app\nclass StoreBox { }\n", "src/test/StoreBoxSpec.scala", "package web\nimport app.StoreBox\nval b = new StoreBox()\n"),
+        ("lib/store.ex", "defmodule StoreBox do\nend\n", "test/store_test.exs", "StoreBox.open()\n"),
+        ("lib/store.sh", "store_open() {\n  echo\n}\n", "test/store_test.sh", "source ../lib/store.sh\nstore_open\n"),
+        ("lib/store.blood", "pub struct StoreBox { a: u64 }\n", "web/store_tests.blood", "test \"a\" { let _ = StoreBox { a: 1 } }\n"),
+    ]
+    let seen: Vec<Lang> = []
+    for (path, src, test_path, test_src) in pairs {
+        let lang = lang_of(path) ?? Lang.Other
+        assert spec(lang).links
+        seen.push(lang)
+        let files: Vec<Source> = [scan(path, src, lang), scan(test_path, test_src, lang_of(test_path) ?? Lang.Other)]
+        let (out, err, code) = ask(files, [path.clone()])
+        assert out == "1\t$test_path\n"
+        assert err == "" && code == 0
+    }
+    let langs: Vec<Lang> = [.Python, .Script, .C, .Cpp, .Java, .CSharp, .Dart, .Go, .Rust, .Ruby, .Php, .Kotlin, .Swift, .Scala, .Shell, .Lua,
+        .Elixir, .Erlang, .Blood, .Zig, .Haskell, .Lisp, .Sql, .Terraform, .Other]
+    for lang in langs { assert spec(lang).links == seen.contains(lang) }
+}
+
+/// Which files are named under "Can't tell for" after a change to the first file, which has to give 3.
+priv fn doubts(set: Vec<(str, str)>) -> (str, str) {
+    let files: Vec<Source> = [scan(path, src, lang_of(path) ?? Lang.Other) for (path, src) in set]
+    let changed = files[0].path.clone()
+    files.sort_by { a, b => std.Ord.cmp(a.path, b.path) }
+    let (out, err, code) = ask(files, [changed])
+    assert code == (if err == "" { 0u8 } else { 3u8 })
+    (out, err)
+}
+
+test "a source file that may use a changed file is named, also when no test is behind it" {
+    let (out, err) = doubts([
+        ("lib/tools.py", "class TextTools:\n    def shout(self): return 1\n"),
+        ("app/page.py", "def render(a): return a.shout()\n"),
+        ("tests/test_tools.py", "from lib.tools import TextTools\ndef test_b(): TextTools()\n"),
+    ])
+    assert out == "1\ttests/test_tools.py\n"
+    assert err == "Can't tell for:\n  app/page.py ($MAYBE)\nRun all tests to be sure.\n"
+}
+
+test "a string that spells the module or path of a changed file may be a use" {
+    let py = "class TextTools: pass\n"
+    let ts = "export class TextTools {}\n"
+    // Each: the changed file, its text, and a file with a string.
+    let sets: Vec<(str, str, str, str)> = [
+        ("lib/tools.py", py.clone(), "app/page.py", "import importlib\ndef render(): return importlib.import_module('lib.tools')\n"),
+        ("lib/tools.py", py.clone(), "app/page.py", "RUN = 'python lib/tools.py\\n'\n"),
+        ("lib/tools.py", py.clone(), "app/page.py", "RUN = 'lib\\\\tools.py'\n"),
+        ("lib/tools.py", py.clone(), "app/page.py", "LOAD = ['lib.tools:' + 'x', 1]\n"),
+        ("lib/tools.py", py.clone(), "lib/page.py", "import importlib\nx = importlib.import_module('.tools', __package__)\n"),
+        ("src/lib/tools.py", py.clone(), "app/page.py", "x = __import__('lib.tools')\n"),
+        ("lib/tools/__init__.py", py.clone(), "app/page.py", "x = __import__('lib.tools')\n"),
+        ("tools.py", py.clone(), "app/page.py", "x = __import__('tools')\n"),
+        ("tools.py", py.clone(), "app/page.py", "RUN = 'python -m tools --all'\n"),
+        ("src/tools/__init__.py", py.clone(), "app/page.py", "x = patch('tools.sleep')\n"),
+        ("lib/tools.ts", ts.clone(), "app/page.ts", "export const a = load('../lib/tools')\n"),
+        ("lib/tools.ts", ts.clone(), "lib/page.ts", "export const a = load('./tools.js')\n"),
+        ("lib/tools.ts", ts.clone(), "app/page.ts", "export const a = load(`$${base}/lib/tools`)\n"),
+        ("pages/[id].ts", ts.clone(), "app/page.ts", "export const a = load('pages/[id].ts')\n"),
+        ("lib/tools.js", "class TextTools {}\n", "app/page.go", "package app\n\nfunc Render() { Run(\"node\", \"lib/tools.js\") }\n"),
+        ("cmd/tools/main.go", "package main\n\nfunc TextTools() {}\n", "app/page.go", "package app\n\nfunc Render() { Run(\"go\", \"run\", \"./cmd/tools\") }\n"),
+        ("src/tools.rs", "pub struct TextTools {}\n", "app/page.rs", "pub fn render() { run(\"src/tools.rs\"); }\n"),
+        ("lib/tools.rb", "class TextTools\nend\n", "app/page.rb", "def render\n  load \"#{dir}/tools.rb\"\nend\n"),
+        ("lib/tools.sh", "text_tools() {\n  echo\n}\n", "app/page.sh", "bash \"$$dir/tools.sh\"\n"),
+        ("lib/tools.py", py.clone(), "app/page.sh", "python -m lib.tools\n"),
+        ("lib/tools.ts", ts.clone(), "app/page.vue", "<template><img src=\"../lib/tools.ts\"></template>\n<script>\nexport const a = 1\n</script>\n"),
+    ]
+    for (path, src, other, text) in sets {
+        let (_, err) = doubts([(path.clone(), src.clone()), (other.clone(), text.clone())])
+        assert err.contains("  $other ($MAYBE)\n")
+    }
+    // It counts for an affected file too.
+    let (_, err) = doubts([
+        ("lib/tools.py", py),
+        ("app/page.py", "from lib.tools import TextTools\ndef render(): return TextTools()\n"),
+        ("tests/test_page.py", "def test_a(): run('app.page')\n"),
+    ])
+    assert err.contains("  tests/test_page.py ($DOUBT)\n")
+}
+
+test "a string that spells another file is no reason to doubt" {
+    for text in ["other.tools", "kit/tool", "kit.toolset", "mykit/tools.py", "tools", "the kit tools.", ".tools!", "http://a.b/c", "", ".", "/", "\\\\"] {
+        let (_, err) = doubts([("kit/tools.py", "class TextTools: pass\n"), ("app/page.ts", "export const a = load('$text')\n")])
+        assert !err.contains("app/page.ts")
+    }
+}
+
+test "a module with a common name such as lib or index is spelled by that name too" {
+    for (path, name) in [("lib/__init__.py", "lib"), ("lib/__init__.py", "lib.other"), ("src/__init__.py", "src"), ("src/lib/__init__.py", "lib"), ("lib.py", "lib"), ("lib.py", "lib:app"),
+        ("index.py", "index"), ("index.py", "index:app"), ("init.py", "init"), ("mod.py", "mod"), ("main.py", "main")] {
+        let (_, err) = doubts([(path.clone(), "class TextTools: pass\n"), ("tests/test_load.py", "import importlib\ndef test_l(): assert importlib.import_module('$name')\n")])
+        assert err.contains("  tests/test_load.py ($DOUBT)\n")
+    }
+    // In other languages `lib/other` doesn't load `lib/index.ts`, and `__main__` is no module's name.
+    for (path, name) in [("lib/index.ts", "lib/other"), ("index.ts", "index.html"), ("__main__.py", "__main__"), ("lib/__init__.py", "library")] {
+        let (_, err) = doubts([(path.clone(), "class TextTools {}\n"), ("tests/load.test.ts", "it('loads', () => { open('$name') })\n")])
+        assert !err.contains("tests/load.test.ts")
+    }
+}
+
+test "a string that starts from an alias of the source folder spells a file there" {
+    for (path, name) in [("src/tools.ts", "@/tools"), ("src/tools.ts", "~/tools"), ("src/tools.ts", "@/tools.js"), ("src/tools/index.ts", "@/tools"), ("src/lib/tools.ts", "@/lib/tools"), ("src/[id].ts", "@/[id]")] {
+        let (_, err) = doubts([(path.clone(), "export class TextTools {}\n"), ("tests/load.test.ts", "it('loads', () => { expect(jest.requireActual('$name')).toMatchSnapshot() })\n")])
+        assert err.contains("  tests/load.test.ts ($DOUBT)\n")
+    }
+    for name in ["@/other", "~/toolset", "@tools/other"] {
+        let (_, err) = doubts([("src/tools.ts", "export class TextTools {}\n"), ("tests/load.test.ts", "it('loads', () => { expect(jest.requireActual('$name')).toMatchSnapshot() })\n")])
+        assert !err.contains("tests/load.test.ts")
+    }
+}
+
+test "an import that leads to no link is a possible use, as with a query after the path" {
+    let page = "export function startPage() { return new SumWorker() }\n"
+    for line in ["import SumWorker from './sum?worker'", "import SumWorker from '../src/sum?raw'", "import SumWorker from \"@/sum.ts?worker&inline\"", "export { default as SumWorker } from './sum.js?url'"] {
+        let (out, err) = doubts([
+            ("src/sum.ts", "export function addAll(xs: number[]) { return xs.length }\n"),
+            ("src/page.ts", "$line\n$page"),
+            ("tests/page.test.ts", "import { startPage } from '../src/page'\nstartPage()\n"),
+            ("tests/sum.test.ts", "import { addAll } from '../src/sum'\naddAll([1])\n"),
+        ])
+        assert out == "1\ttests/sum.test.ts\n"
+        assert err == "Can't tell for:\n  src/page.ts ($MAYBE)\n  tests/page.test.ts ($DOUBT)\nRun all tests to be sure.\n"
+    }
+    // One that is linked, or for another file, is no reason to doubt.
+    let (out, err) = doubts([
+        ("src/sum.ts", "export function addAll(xs: number[]) { return xs.length }\n"),
+        ("src/other.ts", "import text from './total?raw'\nexport const other = text\n"),
+        ("tests/sum.test.ts", "import { addAll } from '../src/sum'\naddAll([1])\n"),
+    ])
+    assert out == "1\ttests/sum.test.ts\n"
+    assert err == ""
+}

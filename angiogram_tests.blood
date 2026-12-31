@@ -1,5 +1,7 @@
 namespace angiogram
 
+priv fn scan(path: str, src: [u8], lang: Lang) -> Source { scan_file(path, src, lang, true) }
+
 priv fn outline(src: str, lang: Lang) -> str {
     let out = ""
     let f = scan("a", src, lang)

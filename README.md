@@ -45,6 +45,64 @@ caddy.go (used by 204)
 
 Colours show only in a terminal. Output sent to a file, a pipe or an agent is plain text. `--color always` or `never` and `NO_COLOR` override that.
 
+## Tests a change affects
+
+```sh
+git diff --name-only --no-renames main | ./angiogram --tests     # changed files from standard input
+./angiogram path/to/project --tests src/a.py src/b.py            # or as arguments, after the folder
+```
+
+```
+0	tests/test_b.py
+1	tests/test_a.py
+2	tests/test_web.py
+```
+
+Each line is a distance, a tab and a test file, the closest first. 0 is a changed test itself, 1 uses a changed file directly, 2 uses it through one other file. Paths are relative to the folder you give; from a subfolder, use `git diff --relative`. Without `--no-renames`, git leaves out the old name of a renamed file.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Every changed file could be followed to a test, and no other file was found that may use one of them. |
+| 1 or 2 | The folder can't be read, or the command line is wrong. |
+| 3 | It can't tell for at least one file. **Run all tests.** |
+
+With 3, the list is still printed, and standard error names each file under "Can't tell for" with the reason: a deleted file, a configuration or lock file, documentation, a language whose links can't be relied on, a file that no test was found for, a configuration file such as `conftest.py` that uses a changed file, or a file, test or not, that may use a changed or affected file in a way that no link shows. Examples are `import app` for a function that `app` takes from another file, a variable in a settings file, and a Java class that a test of the same package uses without importing it.
+
+A shared name is enough for that. Definitions come in more forms than angiogram recognizes, so it doesn't rely on having found them all: every name in a changed or affected file counts, unless that file imports it or it is a reserved word such as `if` or `int`. When another file says one of these names and no link shows where it gets it, that may be a use: `"a".Shout()` doesn't say which file `Shout` is in. Macros, names in strings and names in other languages count too. So does a string that spells the module or path of such a file, as in `importlib.import_module("lib.tools")`.
+
+Two kinds of names in that other file don't count, unless they stand after a dot, where they can belong to anything: a name that the file defines itself, and one that it clearly gets from another file. In Python and TypeScript that takes an import of that very name; in Go, Java, Kotlin and Scala a definition in the same folder is enough. In other languages only the file's own names are clear. Names in strings and in other languages count too.
+
+No changed files at all also gives 3, because a failed `git diff` looks the same.
+
+```sh
+if tests=$(git diff --name-only --no-renames main | ./angiogram --tests); then
+  echo "$tests" | cut -f2     # run these
+else
+  echo "run all tests"
+fi
+```
+
+`check/affected_tests.py` measures this on the newest 20 commits that changed code and tests together. It gives angiogram only the other changed files and counts how many of the changed tests are listed.
+
+| Repository | Up to commit | Changed tests listed | Commits with all listed | Share of all tests listed (median) | Commits with exit 3 | Missed a test with exit 0 |
+|---|---|---:|---:|---:|---:|---:|
+| Flask | `49943b5a` | 34 of 35 (97%) | 19 of 20 | 67% | 20 | 0 |
+| Zod | `43ef1883` | 25 of 39 (64%) | 9 of 20 | 35% | 20 | 0 |
+| Caddy | `623189a0` | 27 of 27 (100%) | 20 of 20 | 91% | 20 | 0 |
+
+So for all 60 commits it said to run all tests, and the list is only a guide to which ones to run first. Zod's tests import the whole package, `import * as z from "zod/v4"`, and names re-exported that way are not linked. A first version did not report tests without links and missed tests with exit 0 in 9 of the 20 Zod commits. The rules for missing links were added because of that and of small examples. On the 40 such commits before these, which no rule was based on, 92% (Flask), 44% (Zod) and 93% (Caddy) of the changed tests were listed. None was missed with exit 0, but only because all 120 ended with 3.
+
+This is careful on purpose, and common names such as `get` or `run` make it say 3 nearly always. Given one source file at a time, it ended with 0 for none of the 14 files with definitions in this repository, the 67 in Flask, the 265 in Zod and 151 of those in Caddy (every second one). Before shared names counted, that was 9, 33, 0 and 27, but the same rules gave a wrong 0 in small examples. Expect 0 only in small projects.
+
+What it can't see:
+
+- Names that are made at run time, by macros or by a language form that angiogram doesn't read. They are not noticed, so 0 means "nothing else was found" and is not a proof. Before a release, the full test run stays the safe choice.
+- Tests that start the program from outside, or reach it over a network.
+- Files it doesn't read: hidden, ignored, binary or over 1 MB, without an extension, and data files that the code loads.
+- Another definition with the same name. A file that defines or imports `load` and also uses a `load` from elsewhere, without a dot, seems to use only its own.
+
+Every file in a test folder counts as a test, helpers too.
+
 ## Languages
 
 **Precise** means it finds at least 99% of the definitions a real parser finds. The output names the languages in a project that are only approximate.
@@ -118,7 +176,7 @@ Most languages are one entry in `langs.blood`: extensions, comment and string st
 
 ## Tests
 
-`blood test --all-reaching`. The scripts in `check/` list definitions with Python's `ast`, the TypeScript compiler and tree-sitter, to compare with `--tags`.
+`blood test --all-reaching`. The scripts in `check/` list definitions with Python's `ast`, the TypeScript compiler and tree-sitter, to compare with `--tags`. `check/affected_tests.py` measures `--tests` on real commits.
 
 ## Licence
 

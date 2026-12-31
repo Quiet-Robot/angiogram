@@ -26,6 +26,49 @@ pub struct Source {
     /// Hash of its folder's name, and of its folder's path.
     pub folder: u64
     pub place: u64
+    /// Holds tests next to its code, as Rust files do.
+    pub tested: bool
+    /// Its Python, TypeScript and Go imports, one by one, to tell which of them led to a link.
+    pub asks: Vec<Ask>
+    /// Hashes of the types it adds methods to, in Go and Rust.
+    pub extends: Vec<u64>
+    /// Hashes of its top-level variables and constants, which are not listed as definitions.
+    pub values: Vec<u64>
+    /// Hash of the name in a Go file's `package` line, or 0 when `refs` leaves out a name that short.
+    pub package: u64
+    pub words: Words
+}
+
+/// What a file says and may define, for `--tests`. Hashes of names in any language, sorted.
+pub struct Words {
+    /// Every name in the code and every word in its strings.
+    pub said: Vec<u64>
+    /// Those that belong to something else, as in `a.b`, `a->b` and `a::b`.
+    pub dotted: Vec<u64>
+    /// Names that may be defined here: definitions, members, strings of one word, which code can turn into a
+    /// member, and any other name that is neither imported nor a word of the language. Definitions come in more
+    /// forms than the scanners know, so a name counts unless something shows that it comes from elsewhere.
+    pub known: Vec<u64>
+    /// The part of `known` that is surely defined here and not only looks like it.
+    pub own: Vec<u64>
+    /// The part of `own` that is not inside a type.
+    pub top: Vec<u64>
+    /// Any other name that is not said after a dot: it may still be a member.
+    pub loose: Vec<u64>
+    /// Defines something that others use without writing a name, such as an operator.
+    pub nameless: bool
+    /// Modules and paths that its strings may spell, in the form of `spellings`.
+    pub spelled: Vec<u64>
+}
+
+/// One imported module, by the name its file has in `Source.stem`, or in Go its folder in `Source.folder`.
+pub struct Ask {
+    pub target: u64
+    /// Leads to a folder of the project without naming it, as `from . import a` does. In Go, the
+    /// package gets another name here, as in `import a "b/c"`.
+    pub near: bool
+    /// Hashes of the names taken from it. None when the module is taken as a whole.
+    pub names: Vec<u64>
 }
 
 /// The name a file is imported by: its base name, or its folder for `__init__.py` and `index.ts`.
@@ -149,15 +192,25 @@ priv fn script_only(src: [u8]) -> Vec<u8> {
     out
 }
 
-pub fn scan(path: str, src: [u8], lang: Lang) -> Source {
+/// Without `full`, `Source.words` stays empty: only `--tests` needs it, and it takes time.
+pub fn scan_file(path: str, src: [u8], lang: Lang, full: bool) -> Source {
     if path.ends_with(".vue") || path.ends_with(".svelte") {
         let code = script_only(src)
-        return scan_code(path, code.view_of(), lang)
+        let f = scan_code(path, code.view_of(), lang, full)
+        if !full { return f }
+        // The template uses names too, and nothing shows where they come from.
+        add_text(src, mut f.words.said, mut f.words.dotted)
+        f.words.dotted = f.words.said.clone()
+        distinct(mut f.words.said)
+        distinct(mut f.words.dotted)
+        add_spelled(src, lang, mut f.words.spelled)
+        distinct(mut f.words.spelled)
+        return f
     }
-    scan_code(path, src, lang)
+    scan_code(path, src, lang, full)
 }
 
-priv fn scan_code(path: str, src: [u8], lang: Lang) -> Source {
+priv fn scan_code(path: str, src: [u8], lang: Lang, full: bool) -> Source {
     let sp = spec(lang)
     let toks = tokenize(src, lang, sp)
     let refs: Vec<u64> = Vec.with_capacity(toks.len() / 2)
@@ -170,14 +223,739 @@ priv fn scan_code(path: str, src: [u8], lang: Lang) -> Source {
         .Lines => line_defs(src, toks, lang, sp),
         .Braces => brace_defs(src, toks, lang, sp),
     }
+    let values: Vec<u64> = if sp.shape is .Own { [] } else { top_values(src, toks, lang, sp.group) }
+    let imports = import_words(src, toks, lang, sp.group)
+    let words = if full { words_in(src, toks, lang, sp, defs, imports) } else { Words { said: [], dotted: [], known: [], own: [], top: [], loose: [], nameless: false, spelled: [] } }
     let parts = path.split("/")
     let dir = if parts.len() > 1 { parts[parts.len() - 2].clone() } else { "" }
     let base = parts[parts.len() - 1].len()
     let place: view str = path[0..path.len() - base]
     Source {
-        path: path.clone(), lang, defs, refs, imports: import_words(src, toks, lang, sp.group),
+        path: path.clone(), lang, defs, refs, imports,
         stem: name_key(stem_of(path), sp.group), folder: name_key(dir, sp.group), place: name_key(place, sp.group),
+        tested: holds_tests(src, toks, lang),
+        asks: match lang { .Python => python_asks(src, toks, sp.group), .Script => script_asks(src, toks, sp.group), .Go => go_asks(src, toks, sp.group), _ => [] },
+        extends: extended(src, toks, lang, sp.group),
+        values,
+        package: if lang is .Go { package_of(src, toks, sp.group) } else { 0 },
+        words,
     }
+}
+
+/// A name as it is compared between files: without `$` or backticks, and `loud` for `getLoud`, which is
+/// how Java and Kotlin see each other's properties.
+priv fn word_key(w: [u8]) -> u64 {
+    let from: u64 = 0
+    let to = w.len()
+    while from + 1 < to && (w[from] == '$' || w[from] == '@' || w[from] == '`') { from += 1 }
+    while to > from + 1 && (w[to - 1] == '`' || w[to - 1] == '?' || w[to - 1] == '!') { to -= 1 }
+    let name = w[from..to]
+    if name.len() > 3 && (name.starts_with(b"get") || name.starts_with(b"set")) && name[3] >= 'A' && name[3] <= 'Z' {
+        let short = name[3..name.len()].to_vec()
+        short[0] = short[0] + 32
+        return name_key(short.view_of(), 0)
+    }
+    if name.len() > 9 && name.ends_with(b"Attribute") { return name_key(name[0..name.len() - 9], 0) }
+    name_key(name, 0)
+}
+
+/// Adds the words of plain text, which may hold code, as in `"${a.b()}"`.
+priv fn add_text(s: [u8], mut said: Vec<u64>, mut dotted: Vec<u64>) {
+    let i: u64 = 0
+    while i < s.len() {
+        if !is_word_start(s[i]) { i += 1; continue }
+        let from = i
+        while i < s.len() && is_word(s[i]) { i += 1 }
+        // `$a.b` and `$a` in a string: `$` is part of the word.
+        let key = word_key(s[from..i])
+        said.push(key)
+        if from > 0 && (s[from - 1] == '.' || s[from - 1] == '>' || s[from - 1] == ':') { dotted.push(key) }
+    }
+}
+
+/// Ways to spell a file, as groups of `name_key`: a path as a whole, a part of a longer one, one name after
+/// `./` or the like, one name alone, and the first name of a longer path.
+const WHOLE: u64 = 1
+const PART: u64 = 2
+const NEAR: u64 = 3
+const ALONE: u64 = 4
+const FIRST: u64 = 5
+
+/// Names in a longer path that are compared at once, at most.
+const SPAN: u64 = 8
+
+priv fn path_key(parts: Vec<str>, from: u64, to: u64, way: u64) -> u64 {
+    name_key(std.bytes.of_str(std.text.join(parts[from..to].to_vec(), "/")), way)
+}
+
+/// How strings can spell the file at `path`: `lib.tools`, `lib/tools.py` or `./tools` for `lib/tools.py`.
+pub fn spellings(path: str, lang: Lang) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let folders = path.split("/")
+    let base = (folders.pop() ?? "").split(".")
+    let above: Vec<str> = []
+    for f in folders { for p in f.split(".") { if p != "" { above.push(p.clone()) } } }
+    // Without a folder, or right in `src`, one name is the whole module.
+    let root = above.len() == 0 || (above.len() == 1 && has_word(" src lib ", above[0]))
+    let parts = above.clone()
+    for p in base { parts.push(p.clone()) }
+    for from in 0..above.len() + 1 { out.push(path_key(parts, from, parts.len(), WHOLE)) }
+    // The same without the extension.
+    let end = if base.len() > 1 { parts.len() - 1 } else { parts.len() }
+    let own = above.len()
+    let index = end == own + 1 && has_word(" __init__ __main__ index mod init ", parts[own])
+    // Nobody imports `__init__` or `__main__` by that name.
+    add_spelling(parts, own, end, root && !has_word(" __init__ __main__ ", parts[own]), lang, mut out)
+    if above.len() == 0 { return out }
+    // A package goes by the name of its folder.
+    if index { add_spelling(parts, own - 1, own, own == 1 || (own == 2 && has_word(" src lib ", parts[0])), lang, mut out) }
+    if lang is .Go { add_spelling(parts, own - 1, own, false, lang, mut out) }
+    out
+}
+
+/// Adds the ways to spell a module whose own name is `parts[own..end]`. With `root`, that is all of its name.
+priv fn add_spelling(parts: Vec<str>, own: u64, end: u64, root: bool, lang: Lang, mut out: Vec<u64>) {
+    for from in 0..own + 1 { if end - from > 1 { out.push(path_key(parts, from, end, WHOLE)) } }
+    let from = if own > 0 { own - 1 } else { 0 }
+    if end - from > 1 { out.push(path_key(parts, from, end, PART)) }
+    if end - own > 1 { return }
+    out.push(path_key(parts, own, end, NEAR))
+    if !root { return }
+    out.push(path_key(parts, own, end, ALONE))
+    // `lib.other` loads `lib/__init__.py` in Python. Elsewhere `lib/other` and `index.html` are only other files.
+    if lang is .Python || !has_word(" src lib index mod init ", parts[own]) { out.push(path_key(parts, own, end, FIRST)) }
+}
+
+/// Adds what one path in a string may spell. `near` says that it starts from a place the string doesn't name.
+priv fn add_run(parts: Vec<str>, near: bool, mut out: Vec<u64>) {
+    let n = parts.len()
+    if n == 0 { return }
+    // `@/tools` and `~/tools` start from a folder that the project's settings name, mostly `src`.
+    if n > 1 && (parts[0] == "@" || parts[0] == "~") { add_run(parts[1..n].to_vec(), true, mut out); return }
+    if n == 1 {
+        if near { out.push(path_key(parts, 0, 1, NEAR)) }
+        return
+    }
+    out.push(path_key(parts, 0, 1, FIRST))
+    out.push(path_key(parts, 0, n, WHOLE))
+    for from in 0..n { for to in from + 2..std.num.min(from + SPAN, n) + 1 { out.push(path_key(parts, from, to, PART)) } }
+    // TypeScript names its files by what they are compiled to.
+    if has_word(" js jsx mjs cjs ", parts[n - 1]) { out.push(path_key(parts, 0, n - 1, if n == 2 { NEAR } else { WHOLE })) }
+}
+
+priv fn is_path_byte(c: u8) -> bool { is_word(c) || c >= 128 || c == '-' || c == '@' || c == '+' || c == '~' }
+
+/// Adds the modules and paths in a text. A backslash is a separator in `lib\\tools` and starts an escape in
+/// `lib/tools\n`, so a text with one is read both ways.
+priv fn add_spelled(s: [u8], lang: Lang, mut out: Vec<u64>) {
+    add_runs(s, lang, false, mut out)
+    for c in s { if c == '\\' { add_runs(s, lang, true, mut out); return } }
+}
+
+priv fn add_runs(s: [u8], lang: Lang, escapes: bool, mut out: Vec<u64>) {
+    let i: u64 = 0
+    // Whether the text goes on after a value that is filled in, as in `"$dir/tools.sh"`.
+    let filled = false
+    while i < s.len() {
+        let c = s[i]
+        if c == '$' || c == '%' {
+            i += 1
+            while i < s.len() && is_word(s[i]) { i += 1 }
+            filled = true
+            continue
+        }
+        if escapes && c == '\\' { i += 2; filled = false; continue }
+        let start = i
+        let parts: Vec<str> = []
+        while i < s.len() {
+            if is_path_byte(s[i]) {
+                let from = i
+                while i < s.len() && is_path_byte(s[i]) { i += 1 }
+                parts.push(std.text.from_utf8_lossy(s[from..i]))
+            } else if s[i] == '.' || s[i] == '/' || s[i] == ':' || (s[i] == '\\' && !escapes) { i += 1 } else { break }
+        }
+        if i == start { filled = c == '}' || c == ')'; i += 1; continue }
+        let lead = start
+        while lead < i && s[lead] == '.' { lead += 1 }
+        let slash = lead < i && (s[lead] == '/' || s[lead] == '\\')
+        let module = start > 2 && s[start - 1] == ' ' && s[start - 2] == 'm' && s[start - 3] == '-'
+        let near = module || (slash && (lead > start || filled)) || (lead > start && lang is .Python)
+        add_run(parts, near, mut out)
+        filled = false
+    }
+}
+
+/// Adds what the string `s`, with its quotes, may spell.
+priv fn add_string(s: [u8], lang: Lang, mut out: Vec<u64>) {
+    add_spelled(s, lang, mut out)
+    let from: u64 = 0
+    while from < s.len() && !is_quote(s[from]) { from += 1 }
+    if from == s.len() { return }
+    let to = s.len()
+    while from < to && is_quote(s[from]) { from += 1 }
+    while to > from && !is_quote(s[to - 1]) { to -= 1 }
+    while to > from && is_quote(s[to - 1]) { to -= 1 }
+    if from == to { return }
+    // The whole string is one path, whatever else is in its names, as in `pages/[id].ts`.
+    let odd = false
+    let parts: Vec<str> = []
+    let at = from
+    for i in from..to + 1 {
+        if i < to && s[i] != '.' && s[i] != '/' && s[i] != ':' && s[i] != '\\' {
+            if s[i] == '\n' { return }
+            if !is_path_byte(s[i]) { odd = true }
+            continue
+        }
+        if i > at { parts.push(std.text.from_utf8_lossy(s[at..i])) }
+        at = i + 1
+    }
+    if parts.len() == 1 && at == to + 1 && !(s[from] == '.' || s[from] == '/') { out.push(path_key(parts, 0, 1, ALONE)) }
+    if odd { add_run(parts, s[from] == '.', mut out) }
+}
+
+priv fn is_quote(c: u8) -> bool { c == '"' || c == '\'' || c == '`' }
+
+/// Words that never name a definition others use.
+const KEYWORDS: str = " public private protected internal default final override const static return break continue end else null nil None true false True False self this super where throws abstract class struct enum "
+const HEADS: str = " import use using include require from package namespace alias "
+const HOLDERS: str = " class struct enum union interface trait protocol extension object record namespace module impl mixin "
+
+/// Reserved words and basic types, which no file defines. Words that can also be names, such as `get`, are not here.
+const RESERVED: str = " if elif elsif else unless for foreach while until do done then begin end switch case when match break continue return yield goto try catch except finally rescue ensure raise throw throws throw assert pass lambda def fn fun func function class struct enum union interface trait impl extension protocol typedef typeof sizeof new delete import from use using include require package namespace module export extern global nonlocal del with as in is not and or null nil None true false True False self cls this super public private protected internal static final const let var val mut pub async await void int long short char float double bool boolean byte str string unsigned signed abstract virtual override implements extends where defmodule defp u8 u16 u32 u64 i8 i16 i32 i64 f32 f64 usize isize int8 int16 int32 int64 uint8 uint16 uint32 uint64 "
+
+/// Reads the preprocessor lines, which are no tokens: macros into `made`, and every word into `said` and `known`.
+priv fn add_macros(s: [u8], mut said: Vec<u64>, mut known: Vec<u64>, mut made: Vec<u64>) {
+    let i: u64 = 0
+    while i < s.len() {
+        while i < s.len() && (s[i] == ' ' || s[i] == '\t') { i += 1 }
+        let stop = i
+        if at(s, i) == '#' {
+            stop = std.num.max(directive_end(s, i), i + 1)
+            let words: u64 = 0
+            let define = false
+            while i < stop {
+                if !is_word_start(s[i]) { i += 1; continue }
+                let from = i
+                while i < stop && is_word(s[i]) { i += 1 }
+                let w = s[from..i]
+                if words == 0 {
+                    // The path of an `#include` is a link's work.
+                    if w == b"include" || w == b"import" { i = stop; break }
+                    define = w == b"define"
+                } else if !has_word(RESERVED, w) {
+                    let key = word_key(w)
+                    said.push(key)
+                    if words == 1 && define { made.push(key) } else { known.push(key) }
+                }
+                words += 1
+            }
+        }
+        while i < s.len() && s[i] != '\n' { i += 1 }
+        i += 1
+    }
+}
+
+/// Whether a string holds only names, as in `namedtuple('P', 'pitch volume')`.
+priv fn lists_names(s: [u8]) -> bool {
+    for i in 0..s.len() { if !(is_word(s[i]) || s[i] == ' ' || s[i] == ',' || s[i] == '\n' || ((i == 0 || i + 1 == s.len()) && (s[i] == '"' || s[i] == '\''))) { return false } }
+    true
+}
+
+/// Whether token `i` belongs to what stands before it: `a.b`, `a->b`, `a::b`, but not `0..b`.
+priv fn is_dotted(toks: Vec<Tok>, i: u64) -> bool {
+    if i == 0 { return false }
+    (is_punct(toks, i - 1, '.') && !(i > 1 && is_punct(toks, i - 2, '.')))
+        || (i > 1 && is_punct(toks, i - 1, '>') && is_punct(toks, i - 2, '-'))
+        || (i > 1 && is_punct(toks, i - 1, ':') && is_punct(toks, i - 2, ':'))
+}
+
+/// For the tokens of a plain import such as `import a.b`, where a dot doesn't lead to a member.
+priv fn heads(s: [u8], toks: Vec<Tok>, lang: Lang) -> Vec<bool> {
+    let out: Vec<bool> = Vec.filled(toks.len(), false)
+    let i: u64 = 0
+    while i < toks.len() {
+        let end = i + 1
+        while end < toks.len() && !toks[end].first && !is_punct(toks, end, ';') { end += 1 }
+        // `alias new old` in Ruby makes a method.
+        let makes = lang is .Ruby && word_is(s, toks[i], "alias")
+        if toks[i].first && !makes && in_list(s, toks, i, HEADS) && is_ident(toks, i + 1) && i + 1 < end {
+            let plain = true
+            // `namespace App { class A { } }` holds definitions.
+            let whole = in_list(s, toks, i, " package namespace ")
+            for k in i..end { if is_punct(toks, k, '=') || is_punct(toks, k, '(') || (whole && is_punct(toks, k, '{')) { plain = false } }
+            if plain { for k in i..end { out[k] = true } }
+        }
+        i = end
+    }
+    out
+}
+
+/// Names outside functions that no keyword announces: `int limit;`, `RED` in an enum, `#define LIMIT`.
+priv fn fields(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec, head: Vec<bool>) -> Vec<u64> {
+    if lang is .Script { return script_fields(s, toks) }
+    if lang is .Python { return python_fields(s, toks) }
+    let out: Vec<u64> = []
+    let braces = !(lang is .Ruby || lang is .Elixir || lang is .Shell || lang is .Lua || lang is .Erlang || lang is .Haskell || lang is .Lisp || lang is .Other)
+    // For each open brace, whether it holds definitions rather than statements.
+    let open: Vec<bool> = []
+    let typed = false
+    let i: u64 = 0
+    while i < toks.len() {
+        let t = toks[i]
+        if t.kind is .Punct {
+            if t.byte == '(' || t.byte == '[' {
+                let end = std.num.max(skip_group(toks, i), i + 1)
+                // `class Bell(val loud: Int)` and `record Bell(int loud)`
+                if typed && t.byte == '(' {
+                    for k in i + 1..end {
+                        let last = is_punct(toks, k + 1, ':') || is_punct(toks, k + 1, ',') || is_punct(toks, k + 1, ')') || is_punct(toks, k + 1, '=')
+                        if is_ident(toks, k) && last { out.push(word_key(s[toks[k].start..toks[k].end])) }
+                    }
+                }
+                i = end
+                continue
+            }
+            if t.byte == '{' {
+                open.push((typed || follows(toks, i, '=')) && (open.len() == 0 || open[open.len() - 1]))
+                typed = false
+            }
+            if t.byte == '}' { open.truncate(if open.len() > 0 { open.len() - 1 } else { 0 }); typed = false }
+            if t.byte == ';' { typed = false }
+        }
+        if !(t.kind is .Ident) || head[i] { i += 1; continue }
+        if t.first && in_list(s, toks, i, sp.funcs) { typed = false }
+        let equal = is_punct(toks, i + 1, '=') && !is_punct(toks, i + 2, '=')
+        if !braces {
+            if t.first && equal && (t.col == 0 || (s[t.start] >= 'A' && s[t.start] <= 'Z')) { out.push(word_key(s[t.start..t.end])) }
+            i += 1
+            continue
+        }
+        if in_list(s, toks, i, HOLDERS) { typed = true }
+        let ends = i + 1 >= toks.len() || toks[i + 1].first || equal || is_punct(toks, i + 1, ';') || is_punct(toks, i + 1, ',') || is_punct(toks, i + 1, '}')
+            || is_punct(toks, i + 1, '[') || is_punct(toks, i + 1, '{') || (lang is .Go && open.len() > 0 && is_punct(toks, i + 1, '(')) || (is_punct(toks, i + 1, ':') && !is_punct(toks, i + 2, ':'))
+        let starts = t.first || is_ident(toks, i - 1) || follows(toks, i, '*') || follows(toks, i, '>') || follows(toks, i, ']') || follows(toks, i, ',') || follows(toks, i, '{')
+        let macro = i > 1 && word_is(s, toks[i - 1], "define") && is_punct(toks, i - 2, '#')
+        let outside = open.len() == 0 || open[open.len() - 1]
+        if (macro || (outside && !typed && ends && starts)) && !in_list(s, toks, i, KEYWORDS) && !in_list(s, toks, i, sp.mods) { out.push(word_key(s[t.start..t.end])) }
+        i += 1
+    }
+    out
+}
+
+/// Words before a TypeScript or PHP parameter that make it a property too.
+const SHOWN: str = " public private protected readonly "
+
+/// Members of classes, interfaces and object literals in TypeScript, as in `{ shout() {}, loud: 1 }`, and
+/// variables outside braces.
+priv fn script_fields(s: [u8], toks: Vec<Tok>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    // For each open brace, whether it holds members rather than statements.
+    let open: Vec<bool> = []
+    let typed = false
+    for i in 0..toks.len() {
+        let t = toks[i]
+        if t.kind is .Punct {
+            if t.byte == '{' {
+                let before = i > 0 && (follows(toks, i, '=') || follows(toks, i, '(') || follows(toks, i, ',') || follows(toks, i, ':') || follows(toks, i, '[')
+                    || follows(toks, i, '?') || follows(toks, i, '|') || follows(toks, i, '&') || follows(toks, i, '<') || in_list(s, toks, i - 1, " return default yield "))
+                open.push(typed || before)
+                typed = false
+            }
+            if t.byte == '}' && open.len() > 0 { open.truncate(open.len() - 1) }
+            if t.byte == ';' { typed = false }
+            continue
+        }
+        if !(t.kind is .Ident) || is_dotted(toks, i) { continue }
+        if in_list(s, toks, i, " class interface enum ") && !is_punct(toks, i + 1, ':') && !is_punct(toks, i + 1, '(') { typed = true; continue }
+        let key = word_key(s[t.start..t.end])
+        if open.len() == 0 || !open[open.len() - 1] {
+            if open.len() == 0 && i > 0 && in_list(s, toks, i - 1, " const let var ") { out.push(key) }
+            continue
+        }
+        let starts = t.first || follows(toks, i, '{') || follows(toks, i, ',') || follows(toks, i, ';') || follows(toks, i, '*') || follows(toks, i, '#')
+            || (i > 0 && in_list(s, toks, i - 1, " public private protected readonly static async get set declare abstract override accessor "))
+        let ends = i + 1 >= toks.len() || toks[i + 1].first || (toks[i + 1].kind is .Punct && !is_punct(toks, i + 1, '.'))
+        if starts && ends && !typed { out.push(key) }
+    }
+    out
+}
+
+/// Variables of Python modules and classes, as in `volume = 1`, `a, b = 1, 2` and `volume: int`.
+priv fn python_fields(s: [u8], toks: Vec<Tok>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    // The columns of the functions around a line.
+    let around: Vec<u64> = []
+    let i: u64 = 0
+    while i < toks.len() {
+        let t = toks[i]
+        let end = i
+        let last = i
+        while end < toks.len() && (end == i || !toks[end].first) {
+            if is_punct(toks, end, '=') { last = end }
+            end = if is_punct(toks, end, '(') || is_punct(toks, end, '[') || is_punct(toks, end, '{') { std.num.max(skip_group(toks, end), end + 1) } else { end + 1 }
+        }
+        while around.len() > 0 && around[around.len() - 1] >= t.col { around.truncate(around.len() - 1) }
+        if word_is(s, t, "def") || (word_is(s, t, "async") && is_word_at(s, toks, i + 1, "def")) {
+            around.push(t.col)
+        } else if around.len() == 0 && is_ident(toks, i) && !in_list(s, toks, i, " class if elif while for with return assert ") {
+            if last == i && is_punct(toks, i + 1, ':') { out.push(word_key(s[t.start..t.end])) }
+            for k in i..last { if is_ident(toks, k) && !is_dotted(toks, k) { out.push(word_key(s[toks[k].start..toks[k].end])) } }
+        }
+        i = end
+    }
+    out
+}
+
+/// Methods that Rust calls for `a + b`, `a[0]`, `a == b`, `a?`, `"$${a}"`, `for x in a` and the like.
+const RUST_OPERATORS: str = " add sub mul div rem neg not bitand bitor bitxor shl shr add_assign sub_assign mul_assign div_assign rem_assign bitand_assign bitor_assign bitxor_assign shl_assign shr_assign index index_mut deref deref_mut eq ne partial_cmp cmp lt le gt ge drop next into_iter fmt from try_from from_str borrow as_ref "
+
+/// Whether token `i` defines what others use without its name: `__add__`, `operator`, `fn add` or `subscript`.
+priv fn is_nameless(s: [u8], toks: Vec<Tok>, i: u64, lang: Lang, sp: Spec) -> bool {
+    if is_dotted(toks, i) { return false }
+    let w = s[toks[i].start..toks[i].end]
+    if w == b"operator" { return true }
+    let named = i > 0 && in_list(s, toks, i - 1, sp.funcs)
+    let magic = w.len() > 2 && w.starts_with(b"__")
+    match lang {
+        .Python => {
+            let made = i > 0 && word_is(s, toks[i - 1], "def")
+            let set = toks[i].first && toks[i].col > 0 && is_punct(toks, i + 1, '=')
+            if (made || set) && magic && w.ends_with(b"__") && !has_word(" __init__ __new__ __post_init__ ", w) { return true }
+        }
+        .Php => { if named && magic && w != b"__construct" { return true } }
+        .Rust => { if named && has_word(RUST_OPERATORS, w) { return true } }
+        .Script => {
+            // `[Symbol.iterator]() {`
+            let k = if i > 0 { i - 1 } else { 0 }
+            let heads_it = toks[k].first || (k > 0 && (!is_ident(toks, k - 1) || in_list(s, toks, k - 1, " async get set static readonly public ")) && !follows(toks, k, ')') && !follows(toks, k, ']'))
+            let set = is_punct(toks, i + 4, '=') && !is_punct(toks, i + 5, '=')
+            if w == b"Symbol" && follows(toks, i, '[') && (heads_it || set) && is_punct(toks, i + 3, ']') && (is_punct(toks, i + 4, '(') || is_punct(toks, i + 4, '=') || is_punct(toks, i + 4, ':')) { return true }
+        }
+        .CSharp => { if w == b"this" && is_punct(toks, i + 1, '[') && i > 0 && (is_ident(toks, i - 1) || follows(toks, i, '>') || follows(toks, i, ']') || follows(toks, i, '?')) { return true } }
+        .Swift => { if w == b"subscript" && (is_punct(toks, i + 1, '(') || is_punct(toks, i + 1, '<')) { return true } }
+        // `def a <> b do`
+        .Elixir => { if i > 0 && in_list(s, toks, i - 1, " def defmacro ") && i + 2 < toks.len() && toks[i + 1].kind is .Punct && "+-*/<>|&^~=.".contains(text(s, toks[i + 1])) { return true } }
+        _ => {}
+    }
+    if !in_list(s, toks, i, sp.funcs) || i + 1 >= toks.len() || toks[i + 1].first || !(toks[i + 1].kind is .Punct) { return false }
+    let c = toks[i + 1].byte
+    c == '+' || c == '-' || c == '*' || c == '/' || c == '=' || c == '[' || c == '%' || c == '^' || c == '|' || c == '~' || c == '!' || c == '>' || c == ':'
+        || ((c == '<' || c == '&') && !is_ident(toks, i + 2))
+}
+
+/// Whether token `i` names a member in a way that `fields` doesn't see.
+priv fn is_member(s: [u8], toks: Vec<Tok>, i: u64, lang: Lang) -> bool {
+    let equal = is_punct(toks, i + 1, '=') && !is_punct(toks, i + 2, '=')
+    if is_dotted(toks, i) {
+        // `a.loud = 1`, and in Python `self.loud: int = 1` and `self.loud, self.quiet = 1, 2`.
+        let more = is_punct(toks, i + 1, ':') || is_punct(toks, i + 1, ',')
+        return equal || (lang is .Python && more && i > 1 && is_word_at(s, toks, i - 2, "self") && (toks[i - 2].first || follows(toks, i - 2, ',')))
+    }
+    match lang {
+        // `attr_reader :loud`, `defstruct loud: 1`, `@loud = 1`
+        .Ruby | .Elixir => (follows(toks, i, ':') && toks[i - 1].end == toks[i].start) || (is_punct(toks, i + 1, ':') && toks[i].end == toks[i + 1].start) || (equal && follows(toks, i, '@')),
+        // `constructor(private loud: number)`
+        .Script | .Php => (i > 0 && in_list(s, toks, i - 1, SHOWN)) || (i > 1 && in_list(s, toks, i - 2, SHOWN)) || (i > 2 && in_list(s, toks, i - 3, SHOWN)),
+        _ => false,
+    }
+}
+
+priv fn words_in(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec, defs: Vec<Def>, imports: Vec<u64>) -> Words {
+    let said: Vec<u64> = []
+    let dotted: Vec<u64> = []
+    let loose: Vec<u64> = []
+    let top: Vec<u64> = []
+    let known: Vec<u64> = []
+    let sure: Vec<u64> = []
+    let head = heads(s, toks, lang)
+    // Names that this file takes from elsewhere. `import_words` is too generous for this: it also has the
+    // names after `open`, `extern` and `using a =`.
+    let taken_in: Set<u64> = Set.new()
+    for i in 0..toks.len() { if head[i] && is_ident(toks, i) { let _ = taken_in.insert(name_key(s[toks[i].start..toks[i].end], sp.group)) } }
+    if sp.shape is .Own { for key in imports { let _ = taken_in.insert(key) } }
+    if lang is .Go { for a in go_asks(s, toks, sp.group) { let _ = taken_in.insert(a.target) } }
+    // By name, the lines that define it.
+    let lines: Set<(u64, u64)> = Set.new()
+    for d in defs {
+        let key = word_key(std.bytes.of_str(d.name))
+        known.push(key)
+        sure.push(key)
+        if d.top { top.push(key) }
+        let _ = lines.insert((key, d.line))
+    }
+    for key in fields(s, toks, lang, sp, head) { known.push(key) }
+    // Names after `self.` or `this.`, which are the file's own when it defines them.
+    let mine: Vec<u64> = []
+    let nameless = false
+    let extends = false
+    let makes = false
+    let spelled: Vec<u64> = []
+    // A shell needs no quotes around a path.
+    if lang is .Shell { add_spelled(s, lang, mut spelled) }
+    // Where the imports of a Go file end. They are read as links.
+    let past: u64 = 0
+    for i in 0..toks.len() {
+        let t = toks[i]
+        if lang is .Go && t.first && word_is(s, t, "import") { past = if is_punct(toks, i + 1, '(') { skip_group(toks, i + 1) } else { i + 3 } }
+        if t.kind is .Text {
+            if i >= past { add_string(s[t.start..t.end], lang, mut spelled) }
+            let from = said.len()
+            add_text(s[t.start..t.end], mut said, mut dotted)
+            // One word alone may name a method that code makes.
+            if said.len() == from + 1 || lists_names(s[t.start..t.end]) {
+                for k in from..said.len() { loose.push(said[k]) }
+                let path = i > 0 && (in_list(s, toks, i - 1, IMPORTS) || (i > 1 && in_list(s, toks, i - 2, " require require_relative import ")))
+                if !path && (lang is .Python || lang is .Script || lang is .Ruby || lang is .Php || lang is .Elixir) { for k in from..said.len() { known.push(said[k]) } }
+            }
+            continue
+        }
+        if !(t.kind is .Ident) { continue }
+        let w = s[t.start..t.end]
+        let key = word_key(w)
+        if in_list(s, toks, i, " val var let ") && dotted_name(toks, i + 1) is .Some(name) {
+            // `val String.loud`
+            if name > i + 1 && is_dotted(toks, name) {
+                let made = word_key(s[toks[name].start..toks[name].end])
+                known.push(made)
+                sure.push(made)
+                top.push(made)
+                let _ = lines.insert((made, toks[name].line))
+            }
+        }
+        if word_is(s, t, "extension") { extends = true }
+        if is_nameless(s, toks, i, lang, sp) { nameless = true }
+        if word_is(s, t, "init") && !is_dotted(toks, i) && is_punct(toks, i + 1, '(') { makes = true }
+        if head[i] { said.push(key); continue }
+        said.push(key)
+        let plain = !has_word(KEYWORDS, w) && !has_word(sp.types, w) && !has_word(sp.funcs, w) && !has_word(sp.mods, w) && !has_word(sp.boxes, w)
+        if plain && is_member(s, toks, i, lang) { known.push(key) }
+        if !is_dotted(toks, i) {
+            let _ = lines.remove((key, t.line))
+            if plain { loose.push(key) }
+            if plain && !has_word(RESERVED, w) && !taken_in.contains(name_key(w, sp.group)) { known.push(key) }
+            continue
+        }
+        if is_punct(toks, i + 1, '=') && !is_punct(toks, i + 2, '=') { loose.push(key) }
+        // The definition itself, as in `def self.open`.
+        if lines.remove((key, t.line)) { continue }
+        let holder = if follows(toks, i, '.') { i - 2 } else if i > 2 { i - 3 } else { i }
+        if i > 1 && in_list(s, toks, holder, " self this $$this static ") && !is_dotted(toks, holder) { mine.push(key) } else { dotted.push(key) }
+    }
+    if sp.macros {
+        let made: Vec<u64> = []
+        add_macros(s, mut said, mut known, mut made)
+        for key in made { known.push(key); sure.push(key) }
+    }
+    distinct(mut said)
+    distinct(mut known)
+    distinct(mut sure)
+    distinct(mut top)
+    distinct(mut loose)
+    for key in mine { if !holds(sure, key) && !holds(loose, key) { dotted.push(key) } }
+    distinct(mut dotted)
+    distinct(mut spelled)
+    Words { spelled, said, dotted, known, own: sure, top, loose, nameless: nameless || (extends && makes) }
+}
+
+const VALUES: str = " var const val let static final lazy "
+const BEFORE: str = " pub public export private internal extern unsafe override lateinit inline external expect actual open late mut "
+
+/// Names such as `Limit` in `var Limit = 5`, outside any bracket or in a Go `var ( .. )` group.
+priv fn top_values(s: [u8], toks: Vec<Tok>, lang: Lang, group: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let i: u64 = 0
+    while i < toks.len() {
+        if !toks[i].first {
+            i = if is_punct(toks, i, '(') || is_punct(toks, i, '[') || is_punct(toks, i, '{') { skip_group(toks, i) } else { i + 1 }
+            continue
+        }
+        let k = i
+        let value = false
+        while is_ident(toks, k) {
+            let w = s[toks[k].start..toks[k].end]
+            if has_word(VALUES, w) { value = true } else if !has_word(BEFORE, w) { break }
+            k += 1
+            if !value && is_punct(toks, k, '(') { k = skip_group(toks, k) }
+        }
+        if value && lang is .Go && is_punct(toks, k, '(') {
+            let end = skip_group(toks, k)
+            let j = k + 1
+            while j < end {
+                if toks[j].first { value_names(s, toks, j, lang, group, mut out) }
+                j = if is_punct(toks, j, '(') || is_punct(toks, j, '[') || is_punct(toks, j, '{') { skip_group(toks, j) } else { j + 1 }
+            }
+            i = std.num.max(end, i + 1)
+            continue
+        }
+        if value { value_names(s, toks, k, lang, group, mut out) }
+        i = if is_punct(toks, i, '(') || is_punct(toks, i, '[') || is_punct(toks, i, '{') { skip_group(toks, i) } else { i + 1 }
+    }
+    distinct(mut out)
+    out
+}
+
+/// The names declared from token `from`: `a, b int` in Go, and the one before `=` in `int a = 1`.
+priv fn value_names(s: [u8], toks: Vec<Tok>, from: u64, lang: Lang, group: u64, mut out: Vec<u64>) {
+    let k = from
+    while is_ident(toks, k) {
+        // `static class`, not a value.
+        if !in_list(s, toks, k, KEYWORDS) { out.push(name_key(s[toks[k].start..toks[k].end], group)) }
+        if !is_punct(toks, k + 1, ',') { break }
+        k += 2
+    }
+    if lang is .Go { return }
+    while k + 1 < toks.len() && !toks[k + 1].first && !is_punct(toks, k, '=') && !is_punct(toks, k, '{') {
+        if is_ident(toks, k) && is_punct(toks, k + 1, '=') { out.push(name_key(s[toks[k].start..toks[k].end], group)) }
+        k += 1
+    }
+}
+
+priv fn ask_for(module: str, names: Vec<u64>, group: u64) -> Ask {
+    let stem = stem_of(module)
+    let near = stem == "" || stem == "." || stem == ".."
+    Ask { target: name_key(std.bytes.of_str(stem), group), near, names: names.clone() }
+}
+
+/// The names in `from..to`, without the new names after `as`.
+priv fn taken(s: [u8], toks: Vec<Tok>, from: u64, to: u64, group: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in from..to {
+        if !is_ident(toks, i) || word_is(s, toks[i], "as") || (i > from && word_is(s, toks[i - 1], "as")) { continue }
+        // `type` before a name is a modifier.
+        if word_is(s, toks[i], "type") && i + 1 < to && is_ident(toks, i + 1) { continue }
+        out.push(name_key(s[toks[i].start..toks[i].end], group))
+    }
+    out
+}
+
+priv fn python_asks(s: [u8], toks: Vec<Tok>, group: u64) -> Vec<Ask> {
+    let out: Vec<Ask> = []
+    let i: u64 = 0
+    while i < toks.len() {
+        let taking = word_is(s, toks[i], "from")
+        if !toks[i].first || !(taking || word_is(s, toks[i], "import")) { i += 1; continue }
+        let j = i + 1
+        // One module a round; `import a, b.c as d` has several.
+        loop {
+            let module = ""
+            while j < toks.len() && !toks[j].first && (is_punct(toks, j, '.') || (is_ident(toks, j) && !word_is(s, toks[j], "import") && !word_is(s, toks[j], "as"))) {
+                if is_ident(toks, j) {
+                    if module != "" { module.push("/") }
+                    module.push(text(s, toks[j]))
+                }
+                j += 1
+            }
+            if taking {
+                let end = j + 1
+                while end < toks.len() && !toks[end].first && !is_punct(toks, end, ';') {
+                    end = if is_punct(toks, end, '(') { skip_group(toks, end) } else { end + 1 }
+                }
+                if is_word_at(s, toks, j, "import") { out.push(ask_for(module, taken(s, toks, j + 1, end, group), group)) }
+                j = end
+                break
+            }
+            if module != "" { out.push(ask_for(module, [], group)) }
+            if is_word_at(s, toks, j, "as") { j += 2 }
+            if !is_punct(toks, j, ',') { break }
+            j += 1
+        }
+        i = std.num.max(j, i + 1)
+    }
+    out
+}
+
+priv fn script_asks(s: [u8], toks: Vec<Tok>, group: u64) -> Vec<Ask> {
+    let out: Vec<Ask> = []
+    // Where the statement that may hold the names starts.
+    let start: u64 = 0
+    for i in 0..toks.len() {
+        let t = toks[i]
+        if t.first && (word_is(s, t, "import") || word_is(s, t, "export")) { start = i }
+        if !(t.kind is .Text) || i == 0 || t.end - t.start < 2 || (t.byte != '"' && t.byte != '\'') { continue }
+        let module = std.text.from_utf8_lossy(s[t.start + 1..t.end - 1])
+        let call = follows(toks, i, '(') && i > 1 && (word_is(s, toks[i - 2], "require") || word_is(s, toks[i - 2], "import"))
+        if call || word_is(s, toks[i - 1], "import") { out.push(ask_for(module, [], group)) }
+        if !word_is(s, toks[i - 1], "from") { continue }
+        let whole = false
+        for k in start..i { if is_punct(toks, k, '*') { whole = true } }
+        out.push(ask_for(module, if whole { [] } else { taken(s, toks, start + 1, i - 1, group) }, group))
+    }
+    out
+}
+
+priv fn package_of(s: [u8], toks: Vec<Tok>, group: u64) -> u64 {
+    for i in 0..toks.len() {
+        if !toks[i].first || !word_is(s, toks[i], "package") || !is_ident(toks, i + 1) { continue }
+        let t = toks[i + 1]
+        return if t.end - t.start > 2 { name_key(s[t.start..t.end], group) } else { 0 }
+    }
+    0
+}
+
+/// The packages in `import "a/b"` and `import ( .. )`. A version such as `v2` at the end is not a name.
+priv fn go_asks(s: [u8], toks: Vec<Tok>, group: u64) -> Vec<Ask> {
+    let out: Vec<Ask> = []
+    for i in 0..toks.len() {
+        if !toks[i].first || !word_is(s, toks[i], "import") { continue }
+        let end = if is_punct(toks, i + 1, '(') { skip_group(toks, i + 1) } else { std.num.min(i + 3, toks.len()) }
+        for k in i + 1..end {
+            let t = toks[k]
+            if !(t.kind is .Text) || t.end - t.start < 2 { continue }
+            let parts = std.text.from_utf8_lossy(s[t.start + 1..t.end - 1]).split("/")
+            let n = parts.len()
+            let last: view str = parts[n - 1]
+            let version = n > 1 && last.len() > 1 && last.byte(0) == 'v' && is_digit(last.byte(1))
+            out.push(Ask { target: name_key(std.bytes.of_str(if version { parts[n - 2] } else { parts[n - 1] }), group), near: is_ident(toks, k - 1) && k > i + 1, names: [] })
+        }
+    }
+    out
+}
+
+/// The types in `func (s *Server) Close()` in Go and `impl Show for Server {` in Rust.
+priv fn extended(s: [u8], toks: Vec<Tok>, lang: Lang, group: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if !(lang is .Go || lang is .Rust) { return out }
+    for i in 0..toks.len() {
+        let go = lang is .Go
+        if !toks[i].first || !(if go { word_is(s, toks[i], "func") && is_punct(toks, i + 1, '(') } else { word_is(s, toks[i], "impl") || (word_is(s, toks[i], "unsafe") && is_word_at(s, toks, i + 1, "impl")) }) { continue }
+        let j = if go || word_is(s, toks[i], "unsafe") { i + 2 } else { i + 1 }
+        let last: Option<u64> = .None
+        let angle: u64 = 0
+        while j < toks.len() {
+            if is_punct(toks, j, '{') || is_punct(toks, j, ')') || is_punct(toks, j, ';') || (go && is_punct(toks, j, '[')) { break }
+            if angle == 0 && is_word_at(s, toks, j, "where") { break }
+            if is_punct(toks, j, '(') || is_punct(toks, j, '[') { j = skip_group(toks, j); continue }
+            if is_punct(toks, j, '<') { angle += 1 }
+            if is_punct(toks, j, '>') && angle > 0 && !follows(toks, j, '-') { angle -= 1 }
+            if angle == 0 && is_ident(toks, j) { last = .Some(j) }
+            j += 1
+        }
+        if last is .Some(k) { out.push(name_key(s[toks[k].start..toks[k].end], group)) }
+    }
+    distinct(mut out)
+    out
+}
+
+/// Whether a file has tests of its own: `#[test]` or `#[cfg(test)]` in Rust, `test "name" {` in Zig and Blood.
+priv fn holds_tests(s: [u8], toks: Vec<Tok>, lang: Lang) -> bool {
+    if !(lang is .Rust || lang is .Zig || lang is .Blood) { return false }
+    for i in 0..toks.len() {
+        if !(lang is .Rust) {
+            let named = i + 1 < toks.len() && toks[i + 1].kind is .Text
+            if toks[i].first && word_is(s, toks[i], "test") && (named || is_punct(toks, i + 1, '{')) { return true }
+            continue
+        }
+        if !is_punct(toks, i, '#') { continue }
+        let open = if is_punct(toks, i + 1, '!') { i + 2 } else { i + 1 }
+        if !is_punct(toks, open, '[') || is_word_at(s, toks, open + 1, "cfg_attr") { continue }
+        let end = skip_group(toks, open)
+        let k = open
+        while k < end {
+            if word_is(s, toks[k], "test") { return true }
+            k = if word_is(s, toks[k], "not") && is_punct(toks, k + 1, '(') { skip_group(toks, k + 1) } else { k + 1 }
+        }
+    }
+    false
 }
 
 /// A definition named by token `name`, with the signature `from..to`.
