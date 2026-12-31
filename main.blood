@@ -9,7 +9,7 @@ priv struct Cli {
     jobs: u64,
     @cli.Command(help: "Print every definition as path:line:name, unranked")
     tags: bool,
-    @cli.Command(default: "auto", value_name: "WHEN", help: "auto, always or never; auto colours only a terminal")
+    @cli.Command(default: "auto", value_name: "WHEN", help: "auto, always or never; auto colors only a terminal")
     color: std.sys.ColorMode,
     @cli.Command(positional: true, default: ".", value_name: "PATH", help: "Folder to map")
     path: str,
@@ -26,14 +26,14 @@ priv fn by_score(a: Pick, b: Pick) -> Ordering {
     if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { std.Ord.cmp(a.at, b.at) }
 }
 
-/// Wraps `text` in a terminal colour when `on`.
+/// Wraps `text` in a terminal color when `on`.
 priv fn paint(on: bool, code: str, text: str) -> str {
     if on { "\u{1b}[${code}m$text\u{1b}[0m" } else { text.clone() }
 }
 
 const RED: str = "1;38;5;160"
 const DARK: str = "38;5;131"
-const GREY: str = "38;5;244"
+const GRAY: str = "38;5;244"
 
 /// One file's part of the map: who uses it, what it uses, and its most used definitions.
 priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool) -> str {
@@ -48,7 +48,7 @@ priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool) -> str {
             list.push(files[g.uses[i][k].to].path)
         }
         if g.uses[i].len() > MAX_USES { list.push(", +${g.uses[i].len() - MAX_USES} more") }
-        out.push(paint(color, GREY, list))
+        out.push(paint(color, GRAY, list))
         out.push("\n")
     }
     let picks: Vec<Pick> = []
@@ -69,7 +69,7 @@ priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool) -> str {
         out.push(d.sig)
         out.push("\n")
     }
-    if left > 0 { out.push(paint(color, GREY, "  +$left more"))
+    if left > 0 { out.push(paint(color, GRAY, "  +$left more"))
         out.push("\n") }
     out
 }
@@ -105,7 +105,7 @@ pub fn render(files: Vec<Source>, g: Graph, tokens: u64, color: bool) -> str {
         shown += 1
     }
     let head = "# $shown of ${files.len()} source files, most used first. Numbers are lines.\n${caveat(files)}"
-    "${paint(color, GREY, head)}${out.to_str() ?? ""}"
+    "${paint(color, GRAY, head)}${out.to_str() ?? ""}"
 }
 
 /// For a folder without any definition: its files, so that the map is never empty.

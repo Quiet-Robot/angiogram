@@ -43,7 +43,17 @@ caddy.go (used by 204)
   104: func Run(cfg *Config) error
 ```
 
-Colours show only in a terminal. Output sent to a file, a pipe or an agent is plain text. `--color always` or `never` and `NO_COLOR` override that.
+Colors show only in a terminal. Output sent to a file, a pipe or an agent is plain text. `--color always` or `never` and `NO_COLOR` override that.
+
+## Tell your agent
+
+Copy into `AGENTS.md` or `CLAUDE.md`, with `angiogram` on the agent's `PATH`:
+
+```markdown
+- At the start of work in a code base you don't know, run `angiogram .` for an outline.
+- To find where a name is defined, run `angiogram . --tags | grep ':NAME$'` (prints `path:line:name`).
+- The outline is a guess, not a parser's answer: check it in the files.
+```
 
 ## Languages
 
@@ -120,6 +130,6 @@ Most languages are one entry in `langs.blood`: extensions, comment and string st
 
 `blood test --all-reaching`. The scripts in `check/` list definitions with Python's `ast`, the TypeScript compiler and tree-sitter, to compare with `--tags`.
 
-## Licence
+## License
 
 [MIT](LICENSE)
