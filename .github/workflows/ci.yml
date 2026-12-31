@@ -42,7 +42,7 @@ jobs:
         run: ./angiogram . --tags > tags-${{ matrix.target }}.txt
       - name: Package
         run: |
-          tar -czf angiogram-${{ matrix.target }}.tar.gz angiogram LICENSE
+          tar -czf angiogram-${{ matrix.target }}.tar.gz angiogram LICENSE THIRD_PARTY_NOTICES
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}

@@ -250,4 +250,4 @@ Most languages are one entry in `langs.blood`: extensions, comment and string st
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The built program also contains code from Blood: see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).

@@ -21,7 +21,7 @@ priv struct Cli {
     changed: Vec<str>,
 }
 
-const VERSION: str = "0.2.0"
+const VERSION: str = "0.2.1"
 const MAX_FILE: u64 = 1_000_000
 const MAX_DEFS: u64 = 15
 const MAX_USES: u64 = 5
