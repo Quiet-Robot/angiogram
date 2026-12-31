@@ -140,10 +140,8 @@ pub fn closeness(files: Vec<Source>, g: Graph, all: Vec<Hits>, words_wanted: u64
     let listed: u64 = 0
     let total: u64 = 0
     for i in 0..files.len() {
-        if files[i].defs.len() > 0 {
-            listed += 1
-            total += all[i].len
-        }
+        listed += 1
+        total += all[i].len
     }
     let score: Vec<f64> = Vec.filled(files.len(), 0.0)
     if listed == 0 || total == 0 { return score }
@@ -151,12 +149,11 @@ pub fn closeness(files: Vec<Source>, g: Graph, all: Vec<Hits>, words_wanted: u64
     for w in 0..words_wanted {
         let df: u64 = 0
         for i in 0..files.len() {
-            if files[i].defs.len() > 0 && (all[i].text[w] > 0 || all[i].in_path[w]) { df += 1 }
+            if all[i].text[w] > 0 || all[i].in_path[w] { df += 1 }
         }
         if df == 0 { continue }
         let idf = std.f64.ln(1.0 + (listed.to_f64() - df.to_f64() + 0.5) / (df.to_f64() + 0.5))
         for i in 0..files.len() {
-            if files[i].defs.len() == 0 { continue }
             let h_text = all[i].text[w].to_f64() / (0.25 + 0.75 * all[i].len.to_f64() / average)
             let tf = h_text + (if all[i].in_path[w] { 2.0 } else { 0.0 }) + all[i].defs[w].to_f64()
             if tf > 0.0 { score[i] = score[i] + idf * tf / (1.2 + tf) }

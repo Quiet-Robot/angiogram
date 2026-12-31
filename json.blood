@@ -28,7 +28,7 @@ priv fn head(kind: str, total: u64, notice: str) -> std.bytes.Bytes {
 
 /// Appends a list of up to `n` parts while `out` stays within `room` bytes, and `name` with the number left
 /// out. With `first`, one part is there in any case.
-priv fn list(mut out: std.bytes.Bytes, n: u64, room: u64, first: bool, name: str, part: (u64, mut std.bytes.Bytes) -> ()) {
+priv fn list(mut out: std.bytes.Bytes, n: u64, room: u64, first: bool, name: str, part: (u64, mut std.bytes.Bytes) -> ()) -> u64 {
     let shown: u64 = 0
     let item = std.bytes.Bytes.new()
     out.push_str("[")
@@ -42,6 +42,7 @@ priv fn list(mut out: std.bytes.Bytes, n: u64, room: u64, first: bool, name: str
         shown += 1
     }
     out.push_str("],\"$name\":${n - shown}")
+    shown
 }
 
 /// Whether `path` is `folder` or below it. An empty folder is the whole project.
@@ -55,7 +56,7 @@ pub fn outline_json(files: Vec<Source>, paths: Vec<str>, g: Graph, within: str, 
         let names = [p.clone() for p in paths if below(p, within)]
         names.sort()
         let out = head("files", names.len(), notice)
-        list(mut out, names.len(), less(room, 2), true, "more") { i, mut o =>
+        let _ = list(mut out, names.len(), less(room, 2), true, "more") { i, mut o =>
             o.push_str("{\"path\":")
             quote(mut o, names[i])
             o.push_str("}")
@@ -74,7 +75,13 @@ pub fn outline_json(files: Vec<Source>, paths: Vec<str>, g: Graph, within: str, 
     }
     tail.push_str("]}\n")
     let out = head("outline", order.len(), notice)
-    list(mut out, order.len(), less(room, tail.len()), true, "more") { i, mut o => outline_item(files, g, order[i], mut o) }
+    let space = less(room, tail.len())
+    let detail = if g.want.len() > 0 && tokens > 0 { space / 4 * 3 } else { space }
+    let shown = list(mut out, order.len(), detail, true, "more") { i, mut o => outline_item(files, g, order[i], mut o) }
+    if g.want.len() > 0 {
+        out.push_str(",\"also\":")
+        let _ = list(mut out, order.len() - shown, space, false, "also_more") { i, mut o => quote(mut o, files[order[shown + i]].path) }
+    }
     out.push_bytes(tail.view_of())
     out
 }
@@ -128,7 +135,7 @@ pub fn tags_json(files: Vec<Source>) -> std.bytes.Bytes {
 pub fn tests_json(r: Affected, tokens: u64, notice: str) -> std.bytes.Bytes {
     let room = allowed(tokens)
     let out = head("tests", r.tests.len(), notice)
-    list(mut out, r.tests.len(), if tokens == 0 { room } else { room / 2 }, true, "more") { i, mut o =>
+    let _ = list(mut out, r.tests.len(), if tokens == 0 { room } else { room / 2 }, true, "more") { i, mut o =>
         o.push_str("{\"distance\":${r.tests[i].distance},\"path\":")
         quote(mut o, r.tests[i].path)
         o.push_str("}")
@@ -143,7 +150,7 @@ pub fn tests_json(r: Affected, tokens: u64, notice: str) -> std.bytes.Bytes {
         quote(mut tail, r.outside[k])
     }
     tail.push_str("]}\n")
-    list(mut out, r.unsure.len(), less(room, tail.len()), false, "unsure_more") { i, mut o =>
+    let _ = list(mut out, r.unsure.len(), less(room, tail.len()), false, "unsure_more") { i, mut o =>
         o.push_str("{\"path\":")
         quote(mut o, r.unsure[i].path)
         o.push_str(",\"why\":")
@@ -193,7 +200,7 @@ pub fn find_json(files: Vec<Source>, g: Graph, name: str, tokens: u64, notice: s
     if maybe.len() > 0 { known = false }
     let room = allowed(tokens)
     let out = head("find", hits.len(), notice)
-    list(mut out, hits.len(), if tokens == 0 { room } else { room / 2 }, true, "more") { i, mut o =>
+    let _ = list(mut out, hits.len(), if tokens == 0 { room } else { room / 2 }, true, "more") { i, mut o =>
         let (at, k) = hits[i]
         let d = files[at].defs[k]
         o.push_str("{\"path\":")
@@ -209,9 +216,9 @@ pub fn find_json(files: Vec<Source>, g: Graph, name: str, tokens: u64, notice: s
     out.push_str(",\"users_known\":$known,\"used_by\":")
     // Files that surely use it get most of what is left. The end holds the start of the other list and its end.
     let rest = if maybe.len() == 0 || tokens == 0 { less(room, 60) } else { out.len() + less(room, out.len()) / 4 * 3 }
-    list(mut out, users.len(), std.num.min(rest, less(room, 60)), false, "used_by_more") { i, mut o => quote(mut o, files[users[i]].path) }
+    let _ = list(mut out, users.len(), std.num.min(rest, less(room, 60)), false, "used_by_more") { i, mut o => quote(mut o, files[users[i]].path) }
     out.push_str(",\"possible_users\":")
-    list(mut out, maybe.len(), less(room, 2), false, "possible_users_more") { i, mut o => quote(mut o, files[maybe[i]].path) }
+    let _ = list(mut out, maybe.len(), less(room, 2), false, "possible_users_more") { i, mut o => quote(mut o, files[maybe[i]].path) }
     out.push_str("}\n")
     out
 }

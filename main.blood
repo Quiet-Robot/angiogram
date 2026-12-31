@@ -29,6 +29,8 @@ const MAX_DEFS: u64 = 15
 const MAX_USES: u64 = 5
 /// With a task, each file lists fewer definitions so that more files fit.
 const FOCUS_DEFS: u64 = 4
+/// With a task, this many quarters of the tokens go to files in detail. The rest name more files by path.
+const DETAIL_QUARTERS: u64 = 3
 
 @derive(Copy)
 priv struct Pick { at: u64, score: f64 }
@@ -73,7 +75,8 @@ priv fn ranked(files: Vec<Source>, g: Graph) -> Vec<u64> {
         let own = if is_aside(files[i].path) { 0.0 } else { 1.0 }
         let close = g.near.len() > 0 && g.near[i] > 0.0
         let score = if close { g.near[i] + g.rank[i] * 0.000_001 } else { own + g.rank[i] - 2.0 }
-        if files[i].defs.len() > 0 { order.push(Pick { at: i, score }) }
+        // A file without definitions is only worth a line when the task is about it.
+        if files[i].defs.len() > 0 || close { order.push(Pick { at: i, score }) }
     }
     order.sort_by(by_score)
     [p.at for p in order]
@@ -133,17 +136,36 @@ pub fn render(files: Vec<Source>, g: Graph, tokens: u64, color: bool) -> str {
     let out = std.bytes.Bytes.new()
     let shown: u64 = 0
     let size: u64 = 0
-    for at in ranked(files, g) {
+    let order = ranked(files, g)
+    let detail = if g.want.len() > 0 { tokens / 4 * DETAIL_QUARTERS } else { tokens }
+    for at in order {
         let part = block(files, g, at, false)
-        if tokens > 0 && shown > 0 && (size + part.len()) / 4 > tokens { break }
+        if tokens > 0 && shown > 0 && (size + part.len()) / 4 > detail { break }
         size += part.len()
         out.push_str(if color { block(files, g, at, true) } else { part })
         shown += 1
     }
+    if g.want.len() > 0 && shown < order.len() { also(files, order, shown, size, tokens, color, mut out) }
     let found = g.near.any { x => x > 0.0 }
     let how = if found { "closest to the task first" } else if g.want.len() > 0 { "most used first (none match the task)" } else { "most used first" }
     let head = "# $shown of ${files.len()} source files, $how. Numbers are lines.\n${caveat(files)}"
     "${paint(color, GRAY, head)}${out.to_str() ?? ""}"
+}
+
+/// Names the next files by path, one a line, while they fit in what is left of `tokens`.
+priv fn also(files: Vec<Source>, order: Vec<u64>, from: u64, used: u64, tokens: u64, color: bool, mut out: std.bytes.Bytes) {
+    let title = "# Also close, by path only:\n"
+    let size = used + title.len()
+    let first = true
+    for k in from..order.len() {
+        let path = files[order[k]].path
+        size += path.len() + 1
+        if size / 4 > tokens { break }
+        if first { out.push_str(paint(color, GRAY, title)) }
+        first = false
+        out.push_str(paint(color, RED, path))
+        out.push_str("\n")
+    }
 }
 
 /// For a folder without any definition: its files, so that the map is never empty.
