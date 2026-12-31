@@ -10,14 +10,14 @@ The mark is a drop of blood with a vessel tree cut out of it: the tree is the ou
 | `social.svg`, `social.png` | Link previews and blog header, 2:1 (`social.png` is 2560 × 1280) |
 | `badge.svg` | "written in Blood" |
 
-## Colours
+## Colors
 
 | Name | Hex | Use |
 |---|---|---|
 | X-ray | `#0E0608` | Dark background |
 | Venous | `#3A060D` | Glow behind the vessels |
 | Clot | `#6B0A16` | Deep red, links on light backgrounds |
-| Artery | `#DC1F3A` | The main colour |
+| Artery | `#DC1F3A` | The main color |
 | Dye | `#FF4257` | Highlights on dark only |
 | Plasma | `#F7ECE8` | Text on dark, light background |
 | Rose | `#D9A3A8` | Secondary text on dark |

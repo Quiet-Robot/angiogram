@@ -1,0 +1,226 @@
+/// `--json`: the outline, the definitions, the affected tests and the uses of a name as one shape. Every
+/// document is one line with `version`, `kind`, `total`, `items` and `more`, the number of items left out.
+namespace angiogram
+
+const SHAPE: u64 = 1
+
+/// The bytes that `tokens` allows, counted as in the text. 0 means no limit.
+priv fn allowed(tokens: u64) -> u64 { if tokens == 0 || tokens > std.u64.MAX / 8 { std.u64.MAX } else { tokens * 4 + 3 } }
+
+priv fn less(a: u64, b: u64) -> u64 { if a > b { a - b } else { 0 } }
+
+priv fn digits(n: u64) -> u64 { "$n".len() }
+
+priv fn quote(mut out: std.bytes.Bytes, s: str) { std.json.push_str(mut out, s) }
+
+/// The start of a document, up to its items. A `notice` comes first, for a reader that must see it.
+priv fn head(kind: str, total: u64, notice: str) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{")
+    if notice != "" {
+        out.push_str("\"notice\":")
+        quote(mut out, notice)
+        out.push_str(",")
+    }
+    out.push_str("\"version\":$SHAPE,\"kind\":\"$kind\",\"total\":$total,\"items\":")
+    out
+}
+
+/// Appends a list of up to `n` parts while `out` stays within `room` bytes, and `name` with the number left
+/// out. With `first`, one part is there in any case.
+priv fn list(mut out: std.bytes.Bytes, n: u64, room: u64, first: bool, name: str, part: (u64, mut std.bytes.Bytes) -> ()) {
+    let shown: u64 = 0
+    let item = std.bytes.Bytes.new()
+    out.push_str("[")
+    while shown < n {
+        item.clear()
+        if shown > 0 { item.push_str(",") }
+        part(shown, mut item)
+        let end = name.len() + digits(n - shown - 1) + 5
+        if out.len() + item.len() + end > room && (shown > 0 || !first) { break }
+        out.push_bytes(item.view_of())
+        shown += 1
+    }
+    out.push_str("],\"$name\":${n - shown}")
+}
+
+/// Whether `path` is `folder` or below it. An empty folder is the whole project.
+priv fn below(path: str, folder: str) -> bool { folder == "" || path == folder || path.starts_with("$folder/") }
+
+/// The outline of the files at or below `within`, or their list when they have no definitions.
+pub fn outline_json(files: Vec<Source>, paths: Vec<str>, g: Graph, within: str, tokens: u64, notice: str) -> std.bytes.Bytes {
+    let room = allowed(tokens)
+    let order = [i for i in ranked(files, g) if below(files[i].path, within)]
+    if order.len() == 0 {
+        let names = [p.clone() for p in paths if below(p, within)]
+        names.sort()
+        let out = head("files", names.len(), notice)
+        list(mut out, names.len(), less(room, 2), true, "more") { i, mut o =>
+            o.push_str("{\"path\":")
+            quote(mut o, names[i])
+            o.push_str("}")
+        }
+        out.push_str("}\n")
+        return out
+    }
+    let tail = std.bytes.Bytes.new()
+    let seen = [f.clone() for f in files if below(f.path, within)]
+    tail.push_str(",\"source_files\":${seen.len()},\"approximate\":[")
+    let rough = estimated(seen)
+    for k in 0..rough.len() {
+        tail.push_str(if k > 0 { ",{\"language\":" } else { "{\"language\":" })
+        quote(mut tail, rough[k].0)
+        tail.push_str(",\"files\":${rough[k].1}}")
+    }
+    tail.push_str("]}\n")
+    let out = head("outline", order.len(), notice)
+    list(mut out, order.len(), less(room, tail.len()), true, "more") { i, mut o => outline_item(files, g, order[i], mut o) }
+    out.push_bytes(tail.view_of())
+    out
+}
+
+priv fn outline_item(files: Vec<Source>, g: Graph, i: u64, mut out: std.bytes.Bytes) {
+    let f = files[i]
+    out.push_str("{\"path\":")
+    quote(mut out, f.path)
+    out.push_str(",\"used_by\":${g.users[i]},\"uses\":[")
+    let n = g.uses[i].len()
+    for k in 0..std.num.min(n, MAX_USES) {
+        if k > 0 { out.push_str(",") }
+        quote(mut out, files[g.uses[i][k].to].path)
+    }
+    out.push_str("],\"uses_more\":${less(n, MAX_USES)},\"definitions\":[")
+    let (picks, left) = picked(f, g)
+    for k in 0..picks.len() {
+        let d = f.defs[picks[k]]
+        out.push_str(if k > 0 { ",{" } else { "{" })
+        out.push_str("\"line\":${d.line},\"depth\":${d.depth},\"name\":")
+        quote(mut out, d.name)
+        out.push_str(",\"signature\":")
+        quote(mut out, d.sig)
+        out.push_str("}")
+    }
+    out.push_str("],\"definitions_more\":$left}")
+}
+
+/// Every definition, as `--tags` lists them.
+pub fn tags_json(files: Vec<Source>) -> std.bytes.Bytes {
+    let total: u64 = 0
+    for f in files { total += f.defs.len() }
+    let out = head("tags", total, "")
+    out.push_str("[")
+    let first = true
+    for f in files {
+        for d in f.defs {
+            out.push_str(if first { "{\"path\":" } else { ",{\"path\":" })
+            first = false
+            quote(mut out, f.path)
+            out.push_str(",\"line\":${d.line},\"name\":")
+            quote(mut out, d.name)
+            out.push_str("}")
+        }
+    }
+    out.push_str("],\"more\":0}\n")
+    out
+}
+
+/// The affected tests. With a limit, the tests get up to half of it and the files it can't tell for the rest.
+pub fn tests_json(r: Affected, tokens: u64, notice: str) -> std.bytes.Bytes {
+    let room = allowed(tokens)
+    let out = head("tests", r.tests.len(), notice)
+    list(mut out, r.tests.len(), if tokens == 0 { room } else { room / 2 }, true, "more") { i, mut o =>
+        o.push_str("{\"distance\":${r.tests[i].distance},\"path\":")
+        quote(mut o, r.tests[i].path)
+        o.push_str("}")
+    }
+    // A list that was cut can't be all there is to run.
+    let whole = out.view_of().ends_with(std.bytes.of_str(",\"more\":0"))
+    out.push_str(",\"complete\":${r.code() == 0 && whole},\"no_changes\":${r.empty},\"unsure\":")
+    let tail = std.bytes.Bytes.new()
+    tail.push_str(",\"outside\":[")
+    for k in 0..r.outside.len() {
+        if k > 0 { tail.push_str(",") }
+        quote(mut tail, r.outside[k])
+    }
+    tail.push_str("]}\n")
+    list(mut out, r.unsure.len(), less(room, tail.len()), false, "unsure_more") { i, mut o =>
+        o.push_str("{\"path\":")
+        quote(mut o, r.unsure[i].path)
+        o.push_str(",\"why\":")
+        quote(mut o, r.unsure[i].why)
+        o.push_str("}")
+    }
+    out.push_bytes(tail.view_of())
+    out
+}
+
+/// Every definition called `name`, the files that say it and are linked to a file that defines it, and those
+/// that say it without a link and may mean it, by the same rules as `--tests`. A file that defines it counts
+/// when it says it once more. `files` were read in full. With a limit, the definitions get up to half of it and the files the rest.
+pub fn find_json(files: Vec<Source>, g: Graph, name: str, tokens: u64, notice: str) -> std.bytes.Bytes {
+    let homes: Map<u64, u64> = Map.new()
+    let hits: Vec<(u64, u64)> = []
+    // Names this short are not among those a file is known to use, and some languages have no links to go by.
+    let known = name.len() > 2
+    for i in 0..files.len() {
+        for k in 0..files[i].defs.len() {
+            let d = files[i].defs[k]
+            if d.name != name { continue }
+            hits.push((i, k))
+            homes.insert(i, d.key)
+            if !spec(files[i].lang).links { known = false }
+        }
+    }
+    let word = word_key(std.bytes.of_str(name))
+    // A name of several words, as in SQL, can't be looked up in other files.
+    homes.for_each { i, _ => if !holds(files[i].words.said, word) { known = false } }
+    let stems: Map<u64, u64> = Map.new()
+    for f in files { stems.insert(f.stem, (stems.get_cloned(f.stem) ?? 0) + 1) }
+    let users: Vec<u64> = []
+    let maybe: Vec<u64> = []
+    for i in 0..files.len() {
+        let w = files[i].words
+        if homes.contains(i) {
+            if holds(w.again, word) && explained(files, [l.to for l in g.uses[i]], i, word, stems) { users.push(i) } else if holds(w.again, word) || holds(w.quoted, word) { maybe.push(i) }
+            continue
+        }
+        let linked = for l in g.uses[i] {
+            if homes.get_cloned(l.to) is .Some(key) { if holds(files[i].refs, key) { break true } }
+        } else { false }
+        if linked { users.push(i); continue }
+        if holds(w.said, word) && !explained(files, [l.to for l in g.uses[i]], i, word, stems) { maybe.push(i) }
+    }
+    if maybe.len() > 0 { known = false }
+    let room = allowed(tokens)
+    let out = head("find", hits.len(), notice)
+    list(mut out, hits.len(), if tokens == 0 { room } else { room / 2 }, true, "more") { i, mut o =>
+        let (at, k) = hits[i]
+        let d = files[at].defs[k]
+        o.push_str("{\"path\":")
+        quote(mut o, files[at].path)
+        o.push_str(",\"line\":${d.line},\"name\":")
+        quote(mut o, d.name)
+        o.push_str(",\"signature\":")
+        quote(mut o, d.sig)
+        o.push_str("}")
+    }
+    out.push_str(",\"name\":")
+    quote(mut out, name)
+    out.push_str(",\"users_known\":$known,\"used_by\":")
+    // Files that surely use it get most of what is left. The end holds the start of the other list and its end.
+    let rest = if maybe.len() == 0 || tokens == 0 { less(room, 60) } else { out.len() + less(room, out.len()) / 4 * 3 }
+    list(mut out, users.len(), std.num.min(rest, less(room, 60)), false, "used_by_more") { i, mut o => quote(mut o, files[users[i]].path) }
+    out.push_str(",\"possible_users\":")
+    list(mut out, maybe.len(), less(room, 2), false, "possible_users_more") { i, mut o => quote(mut o, files[maybe[i]].path) }
+    out.push_str("}\n")
+    out
+}
+
+/// An error on one line, without its end.
+pub fn error_json(code: str, message: str, exit: u8) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"version\":$SHAPE,\"error\":{\"code\":\"$code\",\"message\":")
+    quote(mut out, message)
+    out.push_str(",\"exit\":$exit}}")
+    out.to_str() ?? ""
+}
