@@ -265,7 +265,7 @@ priv fn gaps(files: Vec<Source>, uses: Vec<Vec<u64>>, tests: Vec<u64>) -> Gaps {
             }
         }
         // Folders with a file that this one uses.
-        let entered: Vec<u64> = [files[to].folder for to in uses[i]]
+        let entered: Vec<u64> = if go { [files[to].folder for to in uses[i]] } else { [] }
         if homes.len() > 0 {
             for key in f.refs {
                 if homes.get_view(key) is .Some(at) {
@@ -275,8 +275,10 @@ priv fn gaps(files: Vec<Source>, uses: Vec<Vec<u64>>, tests: Vec<u64>) -> Gaps {
                             holds(f.imports, h.stem) || holds(f.imports, h.folder) || holds(f.imports, key) || (sp.open && at.len() == 1)
                         })
                         if to != i && near {
-                            out.users[to].push(i)
-                            entered.push(h.folder)
+                            // Once, however many names they share.
+                            let n = out.users[to].len()
+                            if n == 0 || out.users[to][n - 1] != i { out.users[to].push(i) }
+                            if go && !entered.contains(h.folder) { entered.push(h.folder) }
                         }
                     }
                 }
@@ -336,56 +338,112 @@ priv fn gets(f: Source, h: Source, d: Def, stems: Map<u64, u64>) -> bool {
     }
 }
 
+/// Which files have a key in one of their lists. A large project has millions of keys, most of them in one
+/// file, so all files stand in one list rather than in one for each key.
+priv struct Index {
+    /// By key, its place in `from`.
+    slots: Map<u64, u32>
+    /// Where the files of each key begin in `files`, and at the end where the last ones stop.
+    from: Vec<u32>
+    files: Vec<u32>
+}
+
+/// The lists of a file that `possible` looks up.
+@derive(Copy)
+priv enum List { Said, Dotted, Spelled }
+
+priv fn keys_in(w: Words, list: List) -> view Vec<u64> {
+    match list { .Said => w.said, .Dotted => w.dotted, .Spelled => w.spelled }
+}
+
+priv fn index_of(files: Vec<Source>, list: List) -> Index {
+    let slots: Map<u64, u32> = Map.new()
+    // How many files each key has, then where the next one goes.
+    let next: Vec<u32> = []
+    for f in files {
+        for key in keys_in(f.words, list) {
+            let slot = slots.get_cloned(key) ?? next.len().to_u32()
+            if slot.to_u64() == next.len() { slots.insert(key, slot); next.push(0) }
+            next[slot.to_u64()] = next[slot.to_u64()] + 1
+        }
+    }
+    let from: Vec<u32> = Vec.with_capacity(next.len() + 1)
+    let total: u32 = 0
+    for k in 0..next.len() {
+        from.push(total)
+        total += next[k]
+        next[k] = from[k]
+    }
+    from.push(total)
+    let out: Vec<u32> = Vec.filled(total.to_u64(), 0)
+    for i in 0..files.len() {
+        for key in keys_in(files[i].words, list) {
+            let slot = (slots.get_cloned(key) ?? continue).to_u64()
+            out[next[slot].to_u64()] = i.to_u32()
+            next[slot] = next[slot] + 1
+        }
+    }
+    Index { slots, from, files: out }
+}
+
+/// The files that have `key`, in order.
+priv fn files_at(x: Index, key: u64) -> [u32] {
+    let slot = (x.slots.get_cloned(key) ?? return x.files[0..0]).to_u64()
+    x.files[x.from[slot].to_u64()..x.from[slot + 1].to_u64()]
+}
+
+/// Queues a file the first time it is reached.
+priv fn reach(mut queue: Vec<u64>, mut seen: Vec<bool>, i: u64) {
+    if !seen[i] { seen[i] = true; queue.push(i) }
+}
+
 /// Which files may be affected by a change to `starts`, through links, gaps, shared names and strings together.
 priv fn possible(files: Vec<Source>, uses: Vec<Vec<u64>>, users: Vec<Vec<u64>>, g: Gaps, starts: Vec<u64>) -> Vec<bool> {
     let seen: Vec<bool> = Vec.filled(files.len(), false)
-    let queue: Vec<u64> = starts.clone()
+    let queue: Vec<u64> = []
     let groups: Vec<u64> = []
     for i in starts {
+        reach(mut queue, mut seen, i)
         groups.push(spec(files[i].lang).group)
-        if g.passed.get_view(files[i].stem) is .Some(more) { for to in more { queue.push(to) } }
+        if g.passed.get_view(files[i].stem) is .Some(more) { for to in more { reach(mut queue, mut seen, to) } }
     }
-    for i in g.anywhere { if groups.contains(spec(files[i].lang).group) { queue.push(i) } }
+    for i in g.anywhere { if groups.contains(spec(files[i].lang).group) { reach(mut queue, mut seen, i) } }
     // Each name is followed once.
     let named: Set<u64> = Set.new()
     let defined: Set<u64> = Set.new()
     let loose: Set<u64> = Set.new()
     // By name, the files that say it, and those that say it after a dot.
-    let said: Map<u64, Vec<u64>> = Map.new()
-    let dotted: Map<u64, Vec<u64>> = Map.new()
+    let said = index_of(files, .Said)
+    let dotted = index_of(files, .Dotted)
     // By module or path, the files with a string that may spell it.
-    let spelled: Map<u64, Vec<u64>> = Map.new()
+    let spelled = index_of(files, .Spelled)
     let stems: Map<u64, u64> = Map.new()
-    for i in 0..files.len() {
-        stems.insert(files[i].stem, (stems.get_cloned(files[i].stem) ?? 0) + 1)
-        for key in files[i].words.said { wait(mut said, key, i) }
-        for key in files[i].words.dotted { wait(mut dotted, key, i) }
-        for key in files[i].words.spelled { wait(mut spelled, key, i) }
-    }
+    for f in files { stems.insert(f.stem, (stems.get_cloned(f.stem) ?? 0) + 1) }
     let next: u64 = 0
     while next < queue.len() {
         let i = queue[next]
         next += 1
-        if seen[i] { continue }
-        seen[i] = true
-        for to in users[i] { queue.push(to) }
-        for to in g.users[i] { queue.push(to) }
+        for to in users[i] { reach(mut queue, mut seen, to) }
+        for to in g.users[i] { reach(mut queue, mut seen, to) }
         let f = files[i]
         let w = f.words
         for key in w.known {
             if !defined.insert(key) { continue }
-            if said.get_view(key) is .Some(more) { for to in more { if !seen[to] && !explained(files, uses[to], to, key, stems) { queue.push(to) } } }
+            for at in files_at(said, key) {
+                let to = at.to_u64()
+                if !seen[to] && !explained(files, uses[to], to, key, stems) { reach(mut queue, mut seen, to) }
+            }
         }
         for key in w.loose {
             if holds(w.known, key) || !loose.insert(key) { continue }
-            if dotted.get_view(key) is .Some(more) { for to in more { if !seen[to] { queue.push(to) } } }
+            for to in files_at(dotted, key) { reach(mut queue, mut seen, to.to_u64()) }
         }
         for key in spellings(f.path, f.lang) {
-            if spelled.get_view(key) is .Some(more) { for to in more { if !seen[to] { queue.push(to) } } }
+            for to in files_at(spelled, key) { reach(mut queue, mut seen, to.to_u64()) }
         }
-        if named.insert(f.stem) { if g.stems.get_view(f.stem) is .Some(more) { for to in more { queue.push(to) } } }
+        if named.insert(f.stem) { if g.stems.get_view(f.stem) is .Some(more) { for to in more { reach(mut queue, mut seen, to) } } }
         if f.lang is .Go && named.insert(f.folder ^ 1) {
-            if g.folders.get_view(f.folder) is .Some(more) { for to in more { queue.push(to) } }
+            if g.folders.get_view(f.folder) is .Some(more) { for to in more { reach(mut queue, mut seen, to) } }
         }
     }
     seen

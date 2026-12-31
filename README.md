@@ -197,7 +197,16 @@ Median of five runs in milliseconds, on 4 cores with the files already in memory
 | VS Code | `2b340e8` | 1,152 | 1,291 | 416 | 509 | 55.4 MB |
 | Linux | `f69035c` | 6,892 | 8,124 | 2,010 | 2,520 | 226.9 MB |
 
-Times vary by 20% or more between measurements. The first run on a large project is slower, as it also writes the cache, and on Linux it took 1.4 GB of memory instead of 1.0 GB. Any change writes the whole cache file again.
+Times vary by 20% or more between measurements. The first run on a large project is slower, as it also writes the cache, and on Linux it took 0.8 GB of memory instead of 0.5 GB. Any change writes the whole cache file again.
+
+`--tests` keeps more about each file, so it needs more time and memory. Measured once, on 4 cores with 8 GB, for a file that many others use:
+
+| Repository | Changed file | `--no-cache` | Second run | Most memory, without and with the cache |
+|---|---|---:|---:|---:|
+| VS Code | `src/vs/base/common/event.ts` | 5.7 s | 1.6 s | 0.4 GB, 0.6 GB |
+| Linux | `include/linux/list.h` | 116 s | 118 s | 3.3 GB, 4.1 GB |
+
+On Linux this cache would be 710 MB. That is above the limit, so it is not kept and a second run is no faster: use `--no-cache` there, which takes less memory.
 
 A disk that reports false times can hide a change, and so can a clock that was set back or a program that writes to a file through a memory mapping. Use `--no-cache` there. The cache is not tested on macOS or network disks.
 

@@ -83,7 +83,7 @@ pub fn stem_of(path: str) -> str {
     base
 }
 
-/// Sorts `v` and drops repeats.
+/// Sorts `v`, drops repeats and gives back the room it no longer needs, as a project has very many such lists.
 priv fn distinct(mut v: Vec<u64>) {
     v.sort()
     let keep: u64 = 0
@@ -94,7 +94,11 @@ priv fn distinct(mut v: Vec<u64>) {
         }
     }
     v.truncate(keep)
+    fit(mut v)
 }
+
+/// Gives back the room of a list that has become shorter, which it would keep otherwise.
+priv fn fit(mut v: Vec<u64>) { if v.cap() > v.len() { v = v.view_of().to_vec() } }
 
 /// Adds the parts of a quoted module path such as `"../core/util.js"`.
 priv fn add_path(s: [u8], t: Tok, mut out: Vec<u64>, group: u64) {
@@ -768,7 +772,7 @@ priv fn words_in(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec, defs: Vec<Def>, 
         if is_punct(toks, i + 1, '=') && !is_punct(toks, i + 2, '=') { loose.push(key) }
         // The definition itself, as in `def self.open`.
         if lines.remove((key, t.line)) { continue }
-        let holder = if follows(toks, i, '.') { i - 2 } else if i > 2 { i - 3 } else { i }
+        let holder = if i > 1 && follows(toks, i, '.') { i - 2 } else if i > 2 { i - 3 } else { i }
         if i > 1 && in_list(s, toks, holder, " self this $$this static ") && !is_dotted(toks, holder) { mine.push(key) } else { dotted.push(key) }
     }
     if sp.macros {
@@ -788,6 +792,7 @@ priv fn words_in(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec, defs: Vec<Def>, 
     distinct(mut spelled)
     distinct(mut again)
     again.retain { key => holds(sure, key) }
+    fit(mut again)
     distinct(mut quoted)
     Words { again, quoted, spelled, said, dotted, known, own: sure, top, loose, nameless: nameless || (extends && makes) }
 }

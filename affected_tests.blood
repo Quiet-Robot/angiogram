@@ -1103,3 +1103,71 @@ test "affected_paths takes names as they are, while lines from git lose their qu
     assert affected(files, g, ["\"a.py\""], ".", "/x").unsure[0].path == "a.py"
     assert affected_paths(files, g, ["b\\143\r"], ".", "/x").unsure[0].path == "b\\143\r"
 }
+
+priv fn every_lang() -> Vec<Lang> {
+    [.Python, .Script, .C, .Cpp, .Java, .CSharp, .Dart, .Go, .Rust, .Ruby, .Php, .Kotlin, .Swift, .Scala, .Shell, .Lua,
+        .Elixir, .Erlang, .Blood, .Zig, .Haskell, .Lisp, .Sql, .Terraform, .Other]
+}
+
+test "a file that starts with a dotted name is read, in every language" {
+    for lang in every_lang() { assert scan("a", ".loud", lang).words.dotted.contains(word_key(b"loud")) }
+    let (out, err) = doubts([
+        ("src/bell.c", ".loud\nint ring_bell() { return 1; }\n"),
+        ("src/bell.h", "int ring_bell();\n"),
+        ("tests/test_bell.c", "#include \"../src/bell.h\"\nint main() { return ring_bell(); }\n"),
+    ])
+    assert out == "1\ttests/test_bell.c\n"
+    assert err == ""
+}
+
+test "any three tokens at the start of a file are read without a trap, in every language" {
+    let parts = [".", ":", "->", "=", "(", "{", "}", "@", "\\", "\"a/b\"", "loud", "self", "from", "import"]
+    for lang in every_lang() {
+        for a in parts { for b in parts { for c in parts { for gap in [" ", "\n"] {
+            assert scan("a", "$a$gap$b$gap$c", lang).path == "a"
+        } } } }
+    }
+}
+
+/// Whether a list has little more room than it needs. The allocator rounds small ones up.
+priv fn snug(v: Vec<u64>) -> bool { v.cap() <= v.len() * 2 + 4 }
+
+test "the lists of a file keep no room they don't need, also for a file with a template" {
+    let code = "import a from './b'\n"
+    for i in 0..200 { code.push("export function loud() { this.quiet = other.loud + alpha('x/y') }\n") }
+    for (path, src) in [("a.ts", code.clone()), ("a.vue", "<script>\n$code</script>\n<p>{{ loud }}</p>\n")] {
+        let f = scan(path, src, .Script)
+        let w = f.words
+        assert w.said.len() > 5 && w.again.len() > 0 && w.spelled.len() > 0
+        assert snug(f.refs) && snug(f.imports) && snug(w.said) && snug(w.dotted) && snug(w.known) && snug(w.own)
+        assert snug(w.top) && snug(w.loose) && snug(w.again) && snug(w.quoted) && snug(w.spelled)
+    }
+}
+
+test "a file that shares many names with another counts once as its possible user" {
+    let files: Vec<Source> = [
+        scan("lib/a.c", "const int one = 1;\nconst int two = 2;\nconst int three = 3;\n", .C),
+        scan("lib/b.c", "int sum() { return one + two + three; }\n", .C),
+        scan("lib/c.c", "int all() { return one + two + three; }\n", .C),
+    ]
+    let uses: Vec<Vec<u64>> = [[], [], []]
+    assert gaps(files, uses, []).users[0] == [1, 2]
+}
+
+test "the index gives the files of each key, in order, and none for a key that no file has" {
+    let files = project()
+    let found: u64 = 0
+    for list in [List.Said, List.Dotted, List.Spelled] {
+        let x = index_of(files, list)
+        for f in files {
+            for key in keys_in(f.words, list) {
+                let want: Vec<u32> = [i.to_u32() for i in 0..files.len() if holds(keys_in(files[i].words, list), key)]
+                assert files_at(x, key).to_vec() == want
+                found += 1
+            }
+        }
+        assert files_at(x, 12345).len() == 0
+    }
+    assert found > 30
+    assert files_at(index_of([], .Said), 1).len() == 0
+}
