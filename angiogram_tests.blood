@@ -1,5 +1,7 @@
 namespace angiogram
 
+priv fn scan(path: str, src: [u8], lang: Lang) -> Source { scan_file(path, src, lang, true) }
+
 priv fn outline(src: str, lang: Lang) -> str {
     let out = ""
     let f = scan("a", src, lang)
@@ -134,6 +136,57 @@ test "tests and vendored code come after the project's own files" {
     assert render(files, link(files), 0, false).find("db.py")? < render(files, link(files), 0, false).find("tests/help.py")?
 }
 
+/// Which of the names `from` and `type`, each defined in a file of its own, a module with this line uses.
+priv fn words_used(line: str) -> str {
+    let files: Vec<Source> = [
+        scan("one.ts", "export function from() {}\n", .Script),
+        scan("two.ts", "export function type() {}\n", .Script),
+        scan("main.ts", line, .Script),
+    ]
+    let g = link(files)
+    let out = ""
+    for i in 0..2u64 { if g.users[i] > 0 { out.push(if i == 0 { "from " } else { "type " }) } }
+    out
+}
+
+test "TypeScript: `from` and `type` as import syntax are not imported names" {
+    for line in [
+        "import x from './y'", "import * as x from './y'", "import { x } from './y'", "import './y'",
+        "import type { T } from './y'", "import type T from './y'", "import type * as T from './y'",
+        "import { type T, run } from './y'", "import { run, type T as U } from './y'",
+        "import { type as } from './y'", "import { type as as x } from './y'", "import type as from './y'",
+        "export { x } from './y'", "export * from './y'", "export type { T } from './y'",
+    ] {
+        assert "$line: ${words_used(line)}" == "$line: "
+    }
+}
+
+test "TypeScript: `from` and `type` stay names where they are imported" {
+    for line in [
+        "import { from } from 'rxjs'", "import from from './y'", "import from, { x } from './y'",
+        "import { a as from } from './y'", "import { from as a } from './y'", "import * as from from './y'",
+        "import type from from './y'", "import { type from } from './y'", "import from = require('./y')",
+    ] {
+        assert "$line: ${words_used(line)}" == "$line: from "
+    }
+    for line in [
+        "import type from './y'", "import type, { x } from './y'", "import { type } from './y'",
+        "import { type, run } from './y'", "import { a as type } from './y'", "import { type as a } from './y'",
+        "import { type as as } from './y'", "import { type type } from './y'", "import * as type from './y'",
+        "import type = require('./y')",
+    ] {
+        assert "$line: ${words_used(line)}" == "$line: type "
+    }
+    assert words_used("import { type as from } from './y'") == "from type "
+}
+
+test "TypeScript: a re-export links to its module" {
+    for line in ["export { run } from './y'", "export * from './y'", "import { run } from './y'"] {
+        let files: Vec<Source> = [scan("y.ts", "export function run() {}\n", .Script), scan("main.ts", "${line}\nrun()\n", .Script)]
+        assert link(files).users[0] == 1
+    }
+}
+
 test "module names" {
     assert stem_of("src/flask/__init__.py") == "flask"
     assert stem_of("core/util.test.ts") == "util"
@@ -147,5 +200,28 @@ test "any input ends without a trap" (seed: u64, mut random: std.Tape) {
     for path in ["a.ts", "a.py", "a.cpp", "a.cs", "a.go", "a.rs", "a.rb", "a.php", "a.kt", "a.sh", "a.lua", "a.hs", "a.clj", "a.sql", "a.erl", "a.tf", "a.xyz", "a.vue"] {
         let lang = lang_of(path) ?? Lang.Other
         assert scan(path, src, lang).defs.len() <= src.len()
+    }
+}
+
+test "American spelling in every file" {
+    // Escaped, so that this file passes its own check.
+    let british = ["colo\u{75}r", "gr\u{65}y", "licen\u{63}e", "behavio\u{75}r", "favo\u{75}r", "neighbo\u{75}r", "hono\u{75}r", "cent\u{72}e", "initiali\u{73}", "organi\u{73}", "recogni\u{73}", "normali\u{73}", "cancel\u{6c}ed", "label\u{6c}ed", "art\u{65}fact"]
+    provide { std.sys.SystemFs } {
+        let paths: Vec<str> = ["README.md", "TASKS.md", "LICENSE", "package.blood"]
+        for dir in [".", "check", "assets"] {
+            for entry in std.sys.Fs.list(dir)? {
+                let name = entry.name.clone()
+                // assets also holds pictures, which are not text.
+                if name.ends_with(".blood") || name.ends_with(".py") || name.ends_with(".md") { paths.push("$dir/$name") }
+            }
+        }
+        for path in paths {
+            // MCP's own name for this message, which can't be spelled another way.
+            let text = std.sys.Fs.read_text(path)?.lower().replace("notifications/cancel\u{6c}ed", "")
+            for word in british {
+                if text.contains(word) { dbg("$path: $word") }
+                assert !text.contains(word)
+            }
+        }
     }
 }

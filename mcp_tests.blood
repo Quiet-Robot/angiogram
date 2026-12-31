@@ -1,0 +1,193 @@
+namespace angiogram
+
+/// Says what it was asked, without reading any file.
+priv layer Calls.Echo: Calls {
+    fn run(c: Call) -> Reply {
+        match c {
+            .Outline { path, tokens, focus } => Reply { text: "outline $path $tokens${if focus == "" { "" } else { " $focus" }}", failed: false },
+            .Find { name } => Reply { text: "find $name", failed: name == "fail" },
+            .Tests { files } => Reply { text: "tests ${std.text.join(files, ",")}", failed: false },
+        }
+    }
+}
+
+priv layer Calls.Long: Calls {
+    fn run(_c: Call) -> Reply {
+        let text = "\"\"\"\"\"\"\"\""
+        while text.len() < 300_000 { text = "$text$text" }
+        Reply { text, failed: false }
+    }
+}
+
+const META: str = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}"
+
+/// The answer to one line, or an empty string.
+priv fn reply(line: str, mut talk: Talk) -> str needs { Calls } {
+    if answer(std.bytes.of_str(line), mut talk) is .Some(b) { b.to_str() ?? "?" } else { "" }
+}
+
+/// The answer after a handshake.
+priv fn old(method: str, params: str) -> str {
+    provide { Calls.Echo } {
+        let talk = Talk { legacy: true }
+        reply("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$method\",\"params\":{$params}}", mut talk)
+    }
+}
+
+/// The answer to a request that carries the current version.
+priv fn new(method: str, params: str) -> str {
+    provide { Calls.Echo } {
+        let talk = Talk { legacy: false }
+        let more = if params == "" { "" } else { ",$params" }
+        reply("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$method\",\"params\":{$META$more}}", mut talk)
+    }
+}
+
+priv fn fails_with(a: str, code: str) -> bool { a.contains("\"error\":{\"code\":$code,") && parses(a) }
+
+test "MCP handshake: a known version comes back, any other gives the newest with a handshake" {
+    provide { Calls.Echo } {
+        for (asked, given) in [("2025-06-18", "2025-06-18"), ("2025-11-25", "2025-11-25"), ("2024-11-05", "2025-11-25"), ("2026-07-28", "2025-11-25"), ("x", "2025-11-25")] {
+            let talk = Talk { legacy: false }
+            let a = reply("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"$asked\"}}", mut talk)
+            assert a.starts_with("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"$given\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"angiogram\",\"version\":\"$VERSION\"},\"instructions\":")
+            assert talk.legacy
+        }
+        let talk = Talk { legacy: false }
+        assert fails_with(reply("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}", mut talk), "-32602")
+        assert !talk.legacy
+    }
+}
+
+test "MCP tools: listed and called with a handshake and without one" {
+    let list = old("tools/list", "")
+    for name in ["outline", "find", "tests"] { assert list.contains("{\"name\":\"$name\",") }
+    assert list.contains("\"readOnlyHint\":true") && !list.contains("resultType")
+    let now = new("tools/list", "")
+    assert now.contains("\"resultType\":\"complete\"") && now.contains("\"ttlMs\":") && now.contains("\"cacheScope\":") && now.contains("io.modelcontextprotocol/serverInfo")
+    let found = new("server/discover", "")
+    assert found.contains("\"supportedVersions\":[\"2026-07-28\"]") && found.contains("\"instructions\":") && found.contains("\"ttlMs\":")
+    let call = "\"name\":\"find\",\"arguments\":{\"name\":\"alpha\"}"
+    assert old("tools/call", call) == "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"find alpha\"}],\"isError\":false}}\n"
+    assert new("tools/call", call).starts_with("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"find alpha\"}],\"isError\":false,\"_meta\":")
+    assert old("tools/call", "\"name\":\"outline\"").contains("\"text\":\"outline  4000\"")
+    assert old("tools/call", "\"name\":\"outline\",\"arguments\":{\"path\":\"a b\",\"tokens\":20000}").contains("\"text\":\"outline a b 20000\"")
+    assert old("tools/call", "\"name\":\"outline\",\"arguments\":{\"focus\":\"two receipts\"}").contains(" 4000 two receipts\"")
+    assert old("tools/call", "\"name\":\"tests\",\"arguments\":{\"files\":[\"a\",\"b\"]}").contains("\"text\":\"tests a,b\"")
+    assert old("tools/call", "\"name\":\"find\",\"arguments\":{\"name\":\"fail\"}").contains("\"isError\":true")
+}
+
+test "MCP versions: unknown, incomplete and missing" {
+    let a = old("tools/list", "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2025-11-25\"}")
+    assert fails_with(a, "-32022") && a.contains("\"data\":{\"supported\":[\"2026-07-28\"],\"requested\":\"2025-11-25\"}")
+    assert fails_with(old("tools/list", "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\"}"), "-32602")
+    assert fails_with(old("tools/list", "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":7}"), "-32602")
+    assert fails_with(old("tools/list", "\"_meta\":7"), "-32602")
+    assert old("tools/list", "\"_meta\":{\"progressToken\":1}").contains("\"tools\":[")
+    provide { Calls.Echo } {
+        let talk = Talk { legacy: false }
+        for method in ["tools/list", "tools/call", "server/discover"] {
+            let a = reply("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$method\"}", mut talk)
+            assert fails_with(a, "-32602") && a.contains("2026-07-28") && a.contains("2025-11-25")
+        }
+        assert reply("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}", mut talk) == "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n"
+    }
+    // This version has no ping any more.
+    assert fails_with(new("ping", ""), "-32601")
+    assert fails_with(new("prompts/list", ""), "-32601")
+    assert fails_with(old("server/discover", ""), "-32601")
+}
+
+test "MCP ids come back as they were sent" {
+    provide { Calls.Echo } {
+        for id in ["0", "-5", "123456789012345678901234567890", "\"a\\u00e9\\n\\\"\"", "\"\""] {
+            let talk = Talk { legacy: false }
+            assert reply("{\"method\":\"ping\", \"id\" : $id ,\"jsonrpc\":\"2.0\"}", mut talk) == "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{}}\n"
+        }
+    }
+}
+
+test "MCP: what can't be read gets the right error, and what isn't a request gets none" {
+    provide { Calls.Echo } {
+        let talk = Talk { legacy: true }
+        let deep = ""
+        for _ in 0..10000 { deep.push("[") }
+        for (line, code) in [
+            ("{", "-32700"), ("", "-32700"), ("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"} x", "-32700"), (deep, "-32700"),
+            ("[]", "-32600"), ("[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]", "-32600"), ("1", "-32600"), ("{}", "-32600"),
+            ("{\"jsonrpc\":\"2.0\",\"id\":null,\"method\":\"ping\"}", "-32600"), ("{\"jsonrpc\":\"2.0\",\"id\":1.5,\"method\":\"ping\"}", "-32600"),
+            ("{\"jsonrpc\":\"2.0\",\"id\":1e2,\"method\":\"ping\"}", "-32600"), ("{\"jsonrpc\":\"2.0\",\"id\":[1],\"method\":\"ping\"}", "-32600"),
+        ] {
+            let a = reply(line, mut talk)
+            assert fails_with(a, code) && !a.contains("\"id\":")
+        }
+        for (rest, code) in [
+            ("\"jsonrpc\":\"1.0\",\"method\":\"ping\"", "-32600"), ("\"method\":\"ping\"", "-32600"), ("\"jsonrpc\":\"2.0\"", "-32600"), ("\"jsonrpc\":\"2.0\",\"method\":5", "-32600"),
+            ("\"jsonrpc\":\"2.0\",\"method\":\"nope\"", "-32601"), ("\"jsonrpc\":\"2.0\",\"method\":\"ping\",\"params\":[]", "-32602"),
+            ("\"jsonrpc\":\"2.0\",\"method\":\"tools/call\"", "-32602"), ("\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"name\":\"rm\"}", "-32602"),
+            ("\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"name\":\"find\",\"arguments\":5}", "-32602"),
+            ("\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"params\":{\"cursor\":\"x\"}", "-32602"),
+        ] {
+            let a = reply("{\"id\":7,$rest}", mut talk)
+            assert fails_with(a, code) && a.starts_with("{\"jsonrpc\":\"2.0\",\"id\":7,")
+        }
+        let bad: Vec<u8> = ['"', 255, '"']
+        assert answer(bad, mut talk) is .Some(_)
+        for line in ["{\"jsonrpc\":\"2.0\",\"method\":\"notifications/x\"}", "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"params\":{\"name\":\"find\"}}",
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}", "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{}}"] { assert reply(line, mut talk) == "" }
+    }
+}
+
+test "MCP tools: wrong arguments are told to the model" {
+    for args in ["\"name\":\"outline\",\"arguments\":{\"tokens\":0}", "\"name\":\"outline\",\"arguments\":{\"tokens\":20001}", "\"name\":\"outline\",\"arguments\":{\"tokens\":\"5\"}",
+        "\"name\":\"outline\",\"arguments\":{\"path\":null}", "\"name\":\"outline\",\"arguments\":{\"path\":\"a\\u0000\"}", "\"name\":\"outline\",\"arguments\":{\"file\":\"a\"}",
+        "\"name\":\"find\"", "\"name\":\"find\",\"arguments\":{\"name\":\"\"}", "\"name\":\"tests\",\"arguments\":{\"files\":[]}", "\"name\":\"tests\",\"arguments\":{\"files\":[\"a\",2]}"] {
+        let a = old("tools/call", args)
+        assert a.contains("\"isError\":true") && !a.contains("\"error\":")
+    }
+}
+
+test "MCP: an answer over the limit becomes an error that asks for less" {
+    provide { Calls.Long } {
+        let talk = Talk { legacy: true }
+        let a = reply("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"outline\"}}", mut talk)
+        assert a.len() < 1000 && a.contains("\"isError\":true")
+    }
+}
+
+test "MCP loop: blank lines, CR LF, a long line and a last line without its end" {
+    provide { std.sys.Stdio.Capture, Calls.Echo } {
+        let ping = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+        let pong = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n"
+        std.sys.Stdio.Capture.feed_text("\n\r\n  \n$ping\r\n")
+        let long = "x"
+        while long.len() <= MAX_LINE { long = "$long$long" }
+        std.sys.Stdio.Capture.feed_text("$long\n$ping\n$ping")
+        serve()
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        let lines = out.lines()
+        assert lines.len() == 4
+        assert out.starts_with(pong) && out.ends_with("$pong$pong")
+        assert fails_with(lines[1], "-32600")
+    }
+}
+
+test "MCP: any message gets at most one line of JSON" (seed: u64) {
+    let pieces: Vec<str> = ["{", "}", "[", "]", ",", ":", "\"id\"", "\"method\"", "\"params\"", "\"jsonrpc\":\"2.0\"", "\"tools/call\"", "\"tools/list\"", "\"initialize\"", "\"ping\"", "\"_meta\"", "1", "-1", "1.5", "null",
+        "true", "\"name\"", "\"find\"", "\"arguments\"", "\"\\ud800\"", "\"\\u0000\"", "\"a\"", " ", "\\", "\"", "\u{e9}", "\"io.modelcontextprotocol/protocolVersion\"", "\"protocolVersion\"",
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":", "\"params\":{", "\"arguments\":{\"name\":", "\"id\":\"\\ud800\","]
+    let x = seed % 1000 * 7919 + 12345
+    provide { Calls.Echo } {
+        for _ in 0..400 {
+            let line = ""
+            x = (x * 1103515245 + 12345) % 2147483648
+            for _ in 0..(x / 65536) % 14 {
+                x = (x * 1103515245 + 12345) % 2147483648
+                line.push(pieces[(x / 65536) % pieces.len()])
+            }
+            let talk = Talk { legacy: seed % 2 == 0 }
+            let a = reply(line, mut talk)
+            assert a == "" || one_line(a)
+        }
+    }
+}
