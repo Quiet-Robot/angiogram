@@ -7,6 +7,8 @@ priv struct Cli {
     tokens: u64,
     @cli.Command(short: "j", default: "0", value_name: "N", help: "Workers (0 = one per CPU)")
     jobs: u64,
+    @cli.Command(default: "", value_name: "TEXT", help: "Put the files closest to this task first")
+    focus: str,
     @cli.Command(help: "Print every definition as path:line:name, unranked")
     tags: bool,
     @cli.Command(default: "auto", value_name: "WHEN", help: "auto, always or never; auto colours only a terminal")
@@ -18,6 +20,8 @@ priv struct Cli {
 const MAX_FILE: u64 = 1_000_000
 const MAX_DEFS: u64 = 15
 const MAX_USES: u64 = 5
+/// With a task, each file lists fewer definitions so that more files fit.
+const FOCUS_DEFS: u64 = 4
 
 @derive(Copy)
 priv struct Pick { at: u64, score: f64 }
@@ -36,7 +40,8 @@ const DARK: str = "38;5;131"
 const GREY: str = "38;5;244"
 
 /// One file's part of the map: who uses it, what it uses, and its most used definitions.
-priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool) -> str {
+/// With the words of a task in `want`, the definitions that have them come first.
+priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool, want: Vec<u64>) -> str {
     let f = files[i]
     let out = paint(color, RED, f.path)
     if g.users[i] > 0 { out.push(paint(color, DARK, " (used by ${g.users[i]})")) }
@@ -56,11 +61,12 @@ priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool) -> str {
         let d = f.defs[k]
         if d.hidden { continue }
         let uses = if d.depth == 0 { (g.mentions.get_cloned(d.key) ?? 0) + 1 } else { 0 }
-        picks.push(Pick { at: k, score: uses.to_f64() })
+        picks.push(Pick { at: k, score: uses.to_f64() + 1_000_000_000.0 * matches(d.sig, want).to_f64() })
     }
     picks.sort_by(by_score)
-    let left = if picks.len() > MAX_DEFS { picks.len() - MAX_DEFS } else { 0 }
-    picks.truncate(MAX_DEFS)
+    let limit = if want.len() > 0 { FOCUS_DEFS } else { MAX_DEFS }
+    let left = if picks.len() > limit { picks.len() - limit } else { 0 }
+    picks.truncate(limit)
     picks.sort_by { a, b => std.Ord.cmp(a.at, b.at) }
     for p in picks {
         let d = f.defs[p.at]
@@ -89,24 +95,35 @@ priv fn caveat(files: Vec<Source>) -> str {
 
 /// The map, best-ranked files first, cut near `tokens`.
 pub fn render(files: Vec<Source>, g: Graph, tokens: u64, color: bool) -> str {
+    render_near(files, g, tokens, color, [], [])
+}
+
+/// The map for a task. `want` holds the task's words and `near` each file's closeness to them;
+/// without a task both are empty.
+pub fn render_near(files: Vec<Source>, g: Graph, tokens: u64, color: bool, want: Vec<u64>, near: Vec<f64>) -> str {
     let order: Vec<Pick> = []
     for i in 0..files.len() {
         // Every rank is below 1, so this puts the project's own files above tests and vendored code.
         let own = if is_aside(files[i].path) { 0.0 } else { 1.0 }
-        if files[i].defs.len() > 0 { order.push(Pick { at: i, score: own + g.rank[i] }) }
+        // Files close to the task go first, by closeness. The rest keep their usual order behind them.
+        let close = near.len() > 0 && near[i] > 0.0
+        let score = if close { near[i] + g.rank[i] * 0.000_001 } else { own + g.rank[i] - 2.0 }
+        if files[i].defs.len() > 0 { order.push(Pick { at: i, score }) }
     }
     order.sort_by(by_score)
     let out = std.bytes.Bytes.new()
     let shown: u64 = 0
     let size: u64 = 0
     for p in order {
-        let part = block(files, g, p.at, false)
+        let part = block(files, g, p.at, false, want)
         if tokens > 0 && shown > 0 && (size + part.len()) / 4 > tokens { break }
         size += part.len()
-        out.push_str(if color { block(files, g, p.at, true) } else { part })
+        out.push_str(if color { block(files, g, p.at, true, want) } else { part })
         shown += 1
     }
-    let head = "# $shown of ${files.len()} source files, most used first. Numbers are lines.\n${caveat(files)}"
+    let found = near.any { x => x > 0.0 }
+    let how = if found { "closest to the task first" } else if want.len() > 0 { "most used first (none match the task)" } else { "most used first" }
+    let head = "# $shown of ${files.len()} source files, $how. Numbers are lines.\n${caveat(files)}"
     "${paint(color, GREY, head)}${out.to_str() ?? ""}"
 }
 
@@ -137,6 +154,28 @@ priv fn load(path: str, rel: str, lang: Lang) -> Option<Source> needs { std.sys.
 }
 
 priv struct Job { path: str, rel: str, lang: Lang }
+
+priv struct Looked { at: u64, hits: Hits }
+
+/// Reads the files again for the words of the task, in the order of `files`.
+priv fn look(root: str, files: Vec<Source>, want: Vec<u64>, n: u64) -> Vec<Hits> needs { std.sys.Fs, std.tasks.Tasks } {
+    let parts: Vec<Vec<Looked>> = std.tasks.run_workers(n) { w =>
+        let mine: Vec<Looked> = []
+        let i = w
+        while i < files.len() {
+            let src = std.sys.Fs.read(std.path.join(root, files[i].path)) ?? []
+            mine.push(Looked { at: i, hits: hits(files[i], src.view_of(), want) })
+            i += n
+        }
+        mine
+    }
+    let found: Vec<Looked> = []
+    for p in move parts { found.append_move(move p) }
+    found.sort_by { a, b => std.Ord.cmp(a.at, b.at) }
+    let out: Vec<Hits> = []
+    for p in move found { out.push(move p.hits) }
+    out
+}
 
 priv fn find_jobs(root: str, mut paths: Vec<str>) -> Vec<Job> needs { std.sys.Fs } {
     let w = walk.Walk.new(walk.Options.from_strs([root.clone()]))
@@ -181,7 +220,11 @@ priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, st
         return 0
     }
     let color = c.color.is_enabled(1)
-    std.sys.Stdio.write_out(render(files, link(files), c.tokens, color))?
+    let g = link(files)
+    let want = task_words(c.focus)
+    let near: Vec<f64> = if want.len() > 0 { closeness(files, g, look(c.path, files, want, n), want.len()) } else { [] }
+    let map = if want.len() > 0 { render_near(files, g, c.tokens, color, want, near) } else { render(files, g, c.tokens, color) }
+    std.sys.Stdio.write_out(map)?
     0
 }
 
