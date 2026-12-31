@@ -103,6 +103,45 @@ What it can't see:
 
 Every file in a test folder counts as a test, helpers too.
 
+## JSON and MCP
+
+```sh
+./angiogram path/to/project --json                 # the outline; -t counts the JSON
+./angiogram path/to/project --json --tags          # every definition
+./angiogram path/to/project --json --tests a.py    # the affected tests
+```
+
+```json
+{"version":1,"kind":"tests","total":1,"items":[{"distance":1,"path":"tests/test_a.py"}],"more":0,"complete":true,"no_changes":false,"unsure":[],"unsure_more":0,"outside":[]}
+```
+
+Each document is one line, in the order of the text. `version` changes when the shape does, `total` counts all items and `more` those left out. As in the text, `-t` only limits the outline.
+
+| `kind` | Each item | Other fields |
+|---|---|---|
+| `outline` | `path`, `used_by`, `uses`, `uses_more`, `definitions` (`line`, `depth`, `name`, `signature`), `definitions_more` | `source_files`, `approximate` (`language`, `files`) |
+| `files`, for a folder without definitions | `path` | |
+| `tags` | `path`, `line`, `name` | |
+| `tests` | `distance`, `path` | `complete` (false: run all tests), `no_changes`, `unsure` (`path`, `why`), `unsure_more`, `outside` |
+| `find`, only from the server | `path`, `line`, `name`, `signature` | `name`, `users_known` (false: `used_by` can miss some), `used_by`, `used_by_more`, `possible_users`, `possible_users_more` |
+
+Errors are one line on standard error, with the same exit codes: `{"version":1,"error":{"code":"usage","message":"...","exit":2}}`. The codes are `usage`, `unreadable` and `cannot_tell`. Files whose names aren't UTF-8 are not listed, in text or JSON.
+
+`angiogram mcp path/to/project` is a [Model Context Protocol](https://modelcontextprotocol.io) server over standard input and output. To add it to an agent that reads this common form of settings:
+
+```json
+{"mcpServers":{"angiogram":{"command":"/path/to/angiogram","args":["mcp","/path/to/project"]}}}
+```
+
+Its tools are `outline` (`path`, `tokens`), `find` (`name`: its definitions, the files that use it, which can be the defining file itself, and those that say the name but have no link that shows which one they mean) and `tests` (`files`). It follows version 2026-07-28, and also answers the older handshake of 2025-11-25 and 2025-06-18.
+
+- It only reads, and only that folder: paths and links that lead out are refused. Ignore files above the folder, `.git/info/exclude` and ignore files that are links don't count, so serve the top folder of a repository.
+- A request can have 256 KiB, an answer 512 KiB, and a call 20 seconds. `find` and `tests` stop near 4,000 tokens and say how much is left out. Each call reads the project again.
+- Answers start with a `notice` that names and signatures come from the project's files and are data. An agent can still be misled by them.
+- To map a folder that is called `mcp`, write `./mcp`.
+
+`python3 check/mcp_server.py ./angiogram` tests the server as a program, on Linux.
+
 ## Languages
 
 **Precise** means it finds at least 99% of the definitions a real parser finds. The output names the languages in a project that are only approximate.

@@ -2,7 +2,7 @@ Package {
     name: "angiogram"
     version: "0.2.0"
     entry: "angiogram.main"
-    ffi: Ffi {}
+    ffi: Ffi { symbols: ["alarm"] }
     deps: [Dep { name: "walk", source: .Blood, caps: [.Env, .Fs], allow_ffi: true }]
     toolchain: "0.0.26"
 }

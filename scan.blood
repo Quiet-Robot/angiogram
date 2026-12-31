@@ -57,6 +57,10 @@ pub struct Words {
     pub loose: Vec<u64>
     /// Defines something that others use without writing a name, such as an operator.
     pub nameless: bool
+    /// The part of `own` that the code also says apart from its definition.
+    pub again: Vec<u64>
+    /// Names in strings, in the bodies of macros and in the template of a Vue or Svelte file.
+    pub quoted: Vec<u64>
     /// Modules and paths that its strings may spell, in the form of `spellings`.
     pub spelled: Vec<u64>
 }
@@ -206,7 +210,7 @@ priv fn script_only(src: [u8]) -> Vec<u8> {
     out
 }
 
-/// Without `full`, `Source.words` stays empty: only `--tests` needs it, and it takes time.
+/// Without `full`, `Source.words` stays empty: only `--tests` and `find` need it, and it takes time.
 pub fn scan_file(path: str, src: [u8], lang: Lang, full: bool) -> Source {
     if path.ends_with(".vue") || path.ends_with(".svelte") {
         let code = script_only(src)
@@ -217,6 +221,12 @@ pub fn scan_file(path: str, src: [u8], lang: Lang, full: bool) -> Source {
         f.words.dotted = f.words.said.clone()
         distinct(mut f.words.said)
         distinct(mut f.words.dotted)
+        // The template alone, which is what `script_only` blanks.
+        let around = src.to_vec()
+        for i in 0..std.num.min(around.len(), code.len()) { if code[i] == src[i] { around[i] = ' ' } }
+        let unused: Vec<u64> = []
+        add_text(around.view_of(), mut f.words.quoted, mut unused)
+        distinct(mut f.words.quoted)
         add_spelled(src, lang, mut f.words.spelled)
         distinct(mut f.words.spelled)
         return f
@@ -239,7 +249,7 @@ priv fn scan_code(path: str, src: [u8], lang: Lang, full: bool) -> Source {
     }
     let values: Vec<u64> = if sp.shape is .Own { [] } else { top_values(src, toks, lang, sp.group) }
     let imports = import_words(src, toks, lang, sp.group)
-    let words = if full { words_in(src, toks, lang, sp, defs, imports) } else { Words { said: [], dotted: [], known: [], own: [], top: [], loose: [], nameless: false, spelled: [] } }
+    let words = if full { words_in(src, toks, lang, sp, defs, imports) } else { Words { said: [], dotted: [], known: [], own: [], top: [], loose: [], nameless: false, again: [], quoted: [], spelled: [] } }
     let parts = path.split("/")
     let dir = if parts.len() > 1 { parts[parts.len() - 2].clone() } else { "" }
     let base = parts[parts.len() - 1].len()
@@ -697,6 +707,10 @@ priv fn words_in(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec, defs: Vec<Def>, 
         if d.top { top.push(key) }
         let _ = lines.insert((key, d.line))
     }
+    // The same, to tell a definition from a use.
+    let marks = lines.clone()
+    let again: Vec<u64> = []
+    let quoted: Vec<u64> = []
     for key in fields(s, toks, lang, sp, head) { known.push(key) }
     // Names after `self.` or `this.`, which are the file's own when it defines them.
     let mine: Vec<u64> = []
@@ -715,6 +729,7 @@ priv fn words_in(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec, defs: Vec<Def>, 
             if i >= past { add_string(s[t.start..t.end], lang, mut spelled) }
             let from = said.len()
             add_text(s[t.start..t.end], mut said, mut dotted)
+            for k in from..said.len() { quoted.push(said[k]) }
             // One word alone may name a method that code makes.
             if said.len() == from + 1 || lists_names(s[t.start..t.end]) {
                 for k in from..said.len() { loose.push(said[k]) }
@@ -726,6 +741,7 @@ priv fn words_in(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec, defs: Vec<Def>, 
         if !(t.kind is .Ident) { continue }
         let w = s[t.start..t.end]
         let key = word_key(w)
+        if !marks.remove((key, t.line)) { again.push(key) }
         if in_list(s, toks, i, " val var let ") && dotted_name(toks, i + 1) is .Some(name) {
             // `val String.loud`
             if name > i + 1 && is_dotted(toks, name) {
@@ -757,7 +773,9 @@ priv fn words_in(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec, defs: Vec<Def>, 
     }
     if sp.macros {
         let made: Vec<u64> = []
+        let from = said.len()
         add_macros(s, mut said, mut known, mut made)
+        for k in from..said.len() { quoted.push(said[k]) }
         for key in made { known.push(key); sure.push(key) }
     }
     distinct(mut said)
@@ -768,7 +786,10 @@ priv fn words_in(s: [u8], toks: Vec<Tok>, lang: Lang, sp: Spec, defs: Vec<Def>, 
     for key in mine { if !holds(sure, key) && !holds(loose, key) { dotted.push(key) } }
     distinct(mut dotted)
     distinct(mut spelled)
-    Words { spelled, said, dotted, known, own: sure, top, loose, nameless: nameless || (extends && makes) }
+    distinct(mut again)
+    again.retain { key => holds(sure, key) }
+    distinct(mut quoted)
+    Words { again, quoted, spelled, said, dotted, known, own: sure, top, loose, nameless: nameless || (extends && makes) }
 }
 
 const VALUES: str = " var const val let static final lazy "

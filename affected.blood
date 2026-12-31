@@ -391,8 +391,13 @@ priv fn possible(files: Vec<Source>, uses: Vec<Vec<u64>>, users: Vec<Vec<u64>>, 
     seen
 }
 
-/// The tests that `changed` affects. `files` are sorted by path and were read from `root`.
+/// The tests that the lines of `changed` affect: paths, or what git prints for them.
 pub fn affected(files: Vec<Source>, g: Graph, changed: Vec<str>, root: str, cwd: str) -> Affected {
+    affected_paths(files, g, [unquote(line) for line in changed], root, cwd)
+}
+
+/// The tests that `changed` affects. `files` are sorted by path and were read from `root`.
+pub fn affected_paths(files: Vec<Source>, g: Graph, changed: Vec<str>, root: str, cwd: str) -> Affected {
     let index: Map<str, u64> = Map.new()
     let uses: Vec<Vec<u64>> = []
     let users: Vec<Vec<u64>> = Vec.filled(files.len(), [])
@@ -421,8 +426,8 @@ pub fn affected(files: Vec<Source>, g: Graph, changed: Vec<str>, root: str, cwd:
     let unsure: Vec<Unsure> = []
     let outside: Vec<str> = []
     let seen: Set<str> = Set.new()
-    for line in changed {
-        let path = unquote(line)
+    for given in changed {
+        let path = given.clone()
         if path == "" { continue }
         let spots = places(path, root, cwd)
         if spots.len() == 0 {

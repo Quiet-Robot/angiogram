@@ -1095,3 +1095,11 @@ test "an import that leads to no link is a possible use, as with a query after t
     assert out == "1\ttests/sum.test.ts\n"
     assert err == ""
 }
+
+test "affected_paths takes names as they are, while lines from git lose their quotes" {
+    let files: Vec<Source> = [scan("\"a.py\"", "def alpha(): pass\n", .Python), scan("a.py", "def beta(): pass\n", .Python)]
+    let g = link(files)
+    assert affected_paths(files, g, ["\"a.py\""], ".", "/x").unsure[0].path == "\"a.py\""
+    assert affected(files, g, ["\"a.py\""], ".", "/x").unsure[0].path == "a.py"
+    assert affected_paths(files, g, ["b\\143\r"], ".", "/x").unsure[0].path == "b\\143\r"
+}
