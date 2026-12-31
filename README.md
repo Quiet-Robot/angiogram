@@ -38,6 +38,7 @@ The build downloads two packages from Blood's own repository, `walk` and the `gi
 ```sh
 angiogram path/to/project             # about 4,000 tokens
 angiogram path/to/project -t 1000     # smaller
+angiogram path/to/project --focus "password reset emails arrive twice"
 angiogram path/to/project --tags      # every definition as path:line:name
 ```
 
@@ -50,6 +51,8 @@ caddy.go (used by 204)
   98: type App interface
   104: func Run(cfg *Config) error
 ```
+
+`--focus` takes the task in plain words and lists the files closest to it first. Each file shows fewer definitions, so that more files fit, and those that match the task come first. It works with `--json` too, but not with `--tags` or `--tests`.
 
 Colors show only in a terminal. Output sent to a file, a pipe or an agent is plain text. `--color always` or `never` and `NO_COLOR` override that.
 
@@ -141,7 +144,7 @@ Errors are one line on standard error, with the same exit codes: `{"version":1,"
 {"mcpServers":{"angiogram":{"command":"/path/to/angiogram","args":["mcp","/path/to/project"]}}}
 ```
 
-Its tools are `outline` (`path`, `tokens`), `find` (`name`: its definitions, the files that use it, which can be the defining file itself, and those that say the name but have no link that shows which one they mean) and `tests` (`files`). It follows version 2026-07-28, and also answers the older handshake of 2025-11-25 and 2025-06-18.
+Its tools are `outline` (`path`, `tokens`, `focus`), `find` (`name`: its definitions, the files that use it, which can be the defining file itself, and those that say the name but have no link that shows which one they mean) and `tests` (`files`). It follows version 2026-07-28, and also answers the older handshake of 2025-11-25 and 2025-06-18.
 
 - It only reads, and only that folder: paths and links that lead out are refused. Ignore files above the folder, `.git/info/exclude` and ignore files that are links don't count, so serve the top folder of a repository.
 - A request can have 256 KiB, an answer 512 KiB, and a call 20 seconds. `find` and `tests` stop near 4,000 tokens and say how much is left out. Each call reads the project again.
@@ -155,7 +158,7 @@ Its tools are `outline` (`path`, `tokens`), `find` (`name`: its definitions, the
 Any agent that can run commands can use it. Add this to the project's `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
-Before exploring this codebase, run `angiogram . -t 2000` to see which files matter most.
+Before exploring this codebase, run `angiogram . -t 2000 --focus "<your task>"` to see where to start.
 To find where something is defined, search the output of `angiogram . --tags`.
 ```
 
@@ -192,6 +195,7 @@ Scripts inside Vue and Svelte files are read as TypeScript. A project with no de
 - A small tokenizer finds definitions. It is not a full parser.
 - File A uses file B when A mentions a name B defines and also imports that name, B's module or B's folder. Languages that see their own folder without importing it, such as Go and Java, link there too.
 - Files are ranked with PageRank over those links. Tests and vendored code (`third_party`, `vendor`, `upstream`) are listed after everything else.
+- `--focus` scores each file by the task's words (BM25) in its text, path and definitions. A file that uses or is used by a close one moves up too, and tests and vendored code count half. Files that don't match keep their usual order behind the rest. No model or network is involved.
 
 ## Accuracy
 
@@ -221,6 +225,20 @@ Checked with Blood 0.0.26 on Linux x86-64, at the December 29, 2026 versions of 
 
 Python was compared with `ast`, TypeScript with the TypeScript 5 compiler and the rest with tree-sitter. Definitions inside functions and anonymous classes are left out for the tree-sitter languages.
 
+## How well `--focus` works
+
+For 60 recent commits in each project, the map was made from the code before the commit, at 2,000 tokens, with the commit's subject as the task. The table shows how often the map listed at least one of the files the commit edited. These five projects were not used to tune the ranking.
+
+| Repository | Without `--focus` | With it |
+|---|---:|---:|
+| Django | 0% | 95% |
+| Gin | 70% | 100% |
+| Requests | 83% | 87% |
+| Tokio | 7% | 95% |
+| Vue core | 10% | 93% |
+
+A plain keyword count in the same short format reached 75% to 100% (86% on average, against 94% for `--focus`). A commit subject is written after the work, so it names things more exactly than a request often does. `check/focus.py` repeats the first two columns.
+
 ## Speed
 
 On 4 cores: Django 0.1 s, VS Code (16,181 files) 1.3 s, the Linux kernel (78,282 files) 6 s.
@@ -228,7 +246,8 @@ On 4 cores: Django 0.1 s, VS Code (16,181 files) 1.3 s, the Linux kernel (78,282
 ## What isn't tested
 
 - Whether the map helps an agent finish a task or saves tokens.
-- Whether the ranking puts the right files first. It has only been looked over.
+- Whether the ranking without `--focus` puts the right files first. It has only been looked over.
+- `--focus` with a vague task, or one in a language other than the code's. It matches words, not meaning.
 - Windows. Linux (x86-64 and arm64) and macOS on Apple Silicon are built and tested on every change, and find the same definitions in this repository.
 
 ## Known limits

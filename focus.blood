@@ -1,0 +1,210 @@
+/// Ranks files by how close they are to a task written in plain words, for `--focus`.
+namespace angiogram
+
+/// Only this many distinct words of a task count, so that a pasted issue stays cheap.
+const MAX_WORDS: u64 = 64
+
+const COMMON: str = " the a an and or of to in on for with from is are be it its this that when not no add adds fix fixes make makes use uses using into as at by can do does only new now all one so if we our out up more less was were has have should will than then "
+
+priv fn upper(c: u8) -> bool { c >= 'A' && c <= 'Z' }
+priv fn lower(c: u8) -> bool { (c >= 'a' && c <= 'z') || c >= 128 }
+priv fn digit(c: u8) -> bool { c >= '0' && c <= '9' }
+
+/// Where the word that starts at `i` ends: `parseHTMLFile2` is parse, HTML, File and 2.
+priv fn word_end(s: [u8], i: u64) -> u64 {
+    let j = i + 1
+    if digit(s[i]) {
+        while j < s.len() && digit(s[j]) { j += 1 }
+        return j
+    }
+    if upper(s[i]) {
+        while j < s.len() && upper(s[j]) { j += 1 }
+        if j < s.len() && lower(s[j]) {
+            // The last capital of a run starts the next word.
+            if j > i + 1 { return j - 1 }
+        } else {
+            return j
+        }
+    }
+    while j < s.len() && lower(s[j]) { j += 1 }
+    j
+}
+
+/// How many bytes of a lowercase word are left without its English ending.
+priv fn ending_len(word: [u8]) -> u64 {
+    let n = word.len()
+    for end in ["ing", "ers", "ies", "ed", "er", "s"] {
+        if n <= end.len() + 2 { continue }
+        let same = true
+        for k in 0..end.len() { if word[n - end.len() + k] != end.byte(k) { same = false } }
+        // `class` keeps its last s.
+        if same && !(end == "s" && word[n - 2] == 's') { return n - end.len() }
+    }
+    n
+}
+
+/// The same for every form of a word: `names`, `named`, `naming` and `name` all leave `nam`.
+priv fn stem_len(word: [u8]) -> u64 {
+    let n = ending_len(word)
+    if n > 3 && word[n - 1] == 'e' { n - 1 } else { n }
+}
+
+/// Puts the word `s[from..to]` into `buf`, lowercase and without its ending, and returns its key.
+priv fn part_key(s: [u8], from: u64, to: u64, mut buf: std.bytes.Bytes) -> u64 {
+    buf.clear()
+    for i in from..to { buf.push_byte(if upper(s[i]) { s[i] + 32 } else { s[i] }) }
+    let n = buf.len()
+    let keep = stem_len(buf.view_of())
+    // `queries` and `query` are the same word.
+    let y = keep + 3 == n && buf.view_of()[keep] == 'i' && buf.view_of()[n - 1] == 's'
+    if !y { return name_key(buf.view_of()[0..keep], 0) }
+    let stem: Vec<u8> = []
+    for i in 0..keep { stem.push(buf.view_of()[i]) }
+    stem.push('y')
+    name_key(stem.view_of(), 0)
+}
+
+/// Calls `each` with the key of every word of at least two bytes.
+priv fn word_keys(s: [u8], mut out: Vec<u64>) {
+    let buf = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < s.len() {
+        if !(upper(s[i]) || lower(s[i]) || digit(s[i])) {
+            i += 1
+            continue
+        }
+        let j = word_end(s, i)
+        if j - i > 1 { out.push(part_key(s, i, j, mut buf)) }
+        i = j
+    }
+}
+
+/// The distinct words of a task that say something.
+pub fn task_words(task: str) -> Vec<u64> {
+    let common: Vec<u64> = []
+    word_keys(std.bytes.of_str(COMMON).view_of(), mut common)
+    let all: Vec<u64> = []
+    word_keys(std.bytes.of_str(task).view_of(), mut all)
+    let out: Vec<u64> = []
+    for k in all {
+        if out.len() < MAX_WORDS && !common.contains(k) && !out.contains(k) { out.push(k) }
+    }
+    out
+}
+
+/// What one file says about each task word.
+pub struct Hits {
+    /// How often the file's text has it.
+    pub text: Vec<u64>
+    /// How many definition lines have it, at most 3.
+    pub defs: Vec<u64>
+    pub in_path: Vec<bool>
+    /// The file's length in words.
+    pub len: u64
+}
+
+pub fn hits(f: Source, src: [u8], want: Vec<u64>) -> Hits {
+    let text: Vec<u64> = Vec.filled(want.len(), 0)
+    let defs: Vec<u64> = Vec.filled(want.len(), 0)
+    let in_path: Vec<bool> = Vec.filled(want.len(), false)
+    let all: Vec<u64> = []
+    word_keys(src, mut all)
+    let len = all.len()
+    for k in all { for w in 0..want.len() { if want[w] == k { text[w] += 1 } } }
+    let path: Vec<u64> = []
+    let dot = f.path.split(".")
+    let stem = if dot.len() > 1 { f.path[0..f.path.len() - dot[dot.len() - 1].len()].clone() } else { f.path.clone() }
+    word_keys(std.bytes.of_str(stem).view_of(), mut path)
+    for w in 0..want.len() { in_path[w] = path.contains(want[w]) }
+    for d in f.defs {
+        let line: Vec<u64> = []
+        word_keys(std.bytes.of_str(d.sig).view_of(), mut line)
+        for w in 0..want.len() { if line.contains(want[w]) && defs[w] < 3 { defs[w] += 1 } }
+    }
+    Hits { text, defs, in_path, len }
+}
+
+/// How many task words a definition line has.
+pub fn matches(sig: str, want: Vec<u64>) -> u64 {
+    if want.len() == 0 { return 0 }
+    let line: Vec<u64> = []
+    word_keys(std.bytes.of_str(sig).view_of(), mut line)
+    let n: u64 = 0
+    for k in want { if line.contains(k) { n += 1 } }
+    n
+}
+
+/// One score per file, from BM25 over its text, path and definition lines. Files that use or are used
+/// by a close file come closer too, and tests and vendored code count half. 0 means nothing matched.
+pub fn closeness(files: Vec<Source>, g: Graph, all: Vec<Hits>, words_wanted: u64) -> Vec<f64> {
+    let listed: u64 = 0
+    let total: u64 = 0
+    for i in 0..files.len() {
+        if files[i].defs.len() > 0 {
+            listed += 1
+            total += all[i].len
+        }
+    }
+    let score: Vec<f64> = Vec.filled(files.len(), 0.0)
+    if listed == 0 || total == 0 { return score }
+    let average = total.to_f64() / listed.to_f64()
+    for w in 0..words_wanted {
+        let df: u64 = 0
+        for i in 0..files.len() {
+            if files[i].defs.len() > 0 && (all[i].text[w] > 0 || all[i].in_path[w]) { df += 1 }
+        }
+        if df == 0 { continue }
+        let idf = std.f64.ln(1.0 + (listed.to_f64() - df.to_f64() + 0.5) / (df.to_f64() + 0.5))
+        for i in 0..files.len() {
+            if files[i].defs.len() == 0 { continue }
+            let h_text = all[i].text[w].to_f64() / (0.25 + 0.75 * all[i].len.to_f64() / average)
+            let tf = h_text + (if all[i].in_path[w] { 2.0 } else { 0.0 }) + all[i].defs[w].to_f64()
+            if tf > 0.0 { score[i] = score[i] + idf * tf / (1.2 + tf) }
+        }
+    }
+    let near: Vec<f64> = Vec.filled(files.len(), 0.0)
+    for i in 0..files.len() {
+        for k in 0..std.num.min(g.uses[i].len(), 5) {
+            let to = g.uses[i][k].to
+            if score[to] > near[i] { near[i] = score[to] }
+            if score[i] > near[to] { near[to] = score[i] }
+        }
+    }
+    for i in 0..files.len() {
+        score[i] = score[i] + 0.3 * near[i]
+        if is_aside(files[i].path) { score[i] = score[i] * 0.5 }
+    }
+    score
+}
+
+priv struct Looked { at: u64, hits: Hits }
+
+/// The hits of the file at `path`, read the way the scanner reads it. A file that can no longer be read has none.
+priv fn read_hits(path: str, f: Source, want: Vec<u64>) -> Hits needs { std.sys.Fs } {
+    let src = std.sys.Fs.read_regular_bounded_nofollow(path, MAX_FILE) ?? return hits(f, [], want)
+    hits(f, src.view_of(), want)
+}
+
+/// Points the outline at `task`: reads the files again for its words and scores each one.
+/// A task without any word that says something changes nothing.
+pub fn aim(root: str, files: Vec<Source>, mut g: Graph, task: str, jobs: u64) needs { std.sys.Fs, std.tasks.Tasks, std.os.Libc } {
+    let want = task_words(task)
+    if want.len() == 0 { return }
+    let n = std.num.clamp(if jobs > 0 { jobs } else { std.os.cpu_count() }, 1, 32)
+    let parts: Vec<Vec<Looked>> = std.tasks.run_workers(n) { w =>
+        let mine: Vec<Looked> = []
+        let i = w
+        while i < files.len() {
+            mine.push(Looked { at: i, hits: read_hits(std.path.join(root, files[i].path), files[i], want) })
+            i += n
+        }
+        mine
+    }
+    let found: Vec<Looked> = []
+    for p in move parts { found.append_move(move p) }
+    found.sort_by { a, b => std.Ord.cmp(a.at, b.at) }
+    let all: Vec<Hits> = []
+    for p in move found { all.push(move p.hits) }
+    g.near = closeness(files, g, all, want.len())
+    g.want = move want
+}

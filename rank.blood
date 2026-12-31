@@ -12,6 +12,9 @@ pub struct Graph {
     pub rank: Vec<f64>
     /// For each definition key, how many files mention it.
     pub mentions: Map<u64, u64>
+    /// The words of the task to focus on, and each file's closeness to it. `aim` sets both.
+    pub want: Vec<u64>
+    pub near: Vec<f64>
 }
 
 /// An imported name defined in more files than this says nothing about which one is meant.
@@ -97,7 +100,7 @@ pub fn link(files: Vec<Source>) -> Graph {
         uses.push(move out)
     }
     let rank = page_rank(uses)
-    Graph { uses, users, rank, mentions }
+    Graph { uses, users, rank, mentions, want: [], near: [] }
 }
 
 const ASIDE_DIRS: str = " test tests __tests__ spec specs e2e fixtures testdata test-live third_party third-party vendor upstream "
