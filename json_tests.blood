@@ -169,15 +169,16 @@ test "JSON find: the lists stay within the limit" {
 }
 
 /// Runs the program with `args`: its standard output, its standard error and its exit code.
-priv fn program(args: Vec<str>) -> (str, str, u8) needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Process, Alarm } {
-    provide { std.sys.Stdio.Capture } {
+priv fn program(args: Vec<str>) -> (str, str, u8) needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Process, Alarm } {
+    // Without a home there is no cache, so that a test never writes in the user's.
+    provide { std.sys.Env.Overlay(std.sys.EnvPatch.new().unset_all(["HOME", "XDG_CACHE_HOME"])), std.sys.Stdio.Capture } {
         let code = start(args)
         (std.sys.Stdio.Capture.stdout_text() ?? "?", std.sys.Stdio.Capture.stderr_text() ?? "?", code)
     }
 }
 
 test "JSON errors: one line on standard error, with the exit code of the text" {
-    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.SystemProcess, Alarm } {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live, std.sys.SystemProcess, Alarm } {
         let cases: Vec<(Vec<str>, str, u8)> = [
             (["--wat"], "usage", 2), (["--tests", "--tags"], "usage", 2), ([".", "extra"], "usage", 2), (["-t", "x"], "usage", 2),
             (["/no such \"folder\""], "unreadable", 1), (["/no such \"folder\"", "--tests", "a"], "unreadable", 1),
@@ -202,7 +203,7 @@ test "JSON errors: one line on standard error, with the exit code of the text" {
 }
 
 test "--json on a folder: documents on standard output" {
-    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.SystemProcess, Alarm } {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live, std.sys.SystemProcess, Alarm } {
         let dir = std.r#test.TempDir.with_prefix("angiogram")?
         defer std.r#test.TempDir.close_quiet(move dir)
         std.sys.write_text(dir.join("a.py"), "def alpha(): pass\n")?

@@ -24,7 +24,7 @@ for commit in git("rev-list","--no-merges","--min-parents=1",start).decode().spl
     with tempfile.TemporaryDirectory() as folder:
         with tarfile.open(fileobj=io.BytesIO(git("archive",commit))) as tar:
             tar.extractall(folder,[m for m in tar if m.isfile()]) # no links, so nothing lands outside
-        run=subprocess.run([tool,folder,"--tests"],input="\n".join(given)+"\n",capture_output=True,text=True)
+        run=subprocess.run([tool,folder,"--tests","--no-cache"],input="\n".join(given)+"\n",capture_output=True,text=True)
     if run.returncode not in (0,3): sys.exit(f"{commit}: {run.stderr}")
     listed={line.split("\t",1)[1] for line in run.stdout.splitlines()}
     every={f for f in there if TEST.search(f)}
