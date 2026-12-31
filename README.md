@@ -10,6 +10,21 @@ An angiogram is a picture of blood vessels. This one shows how the parts of a co
 
 This is an independent project. It is not made, endorsed by or affiliated with Anomaly, the makers of Blood.
 
+## Download
+
+There is no release yet. The workflow `Downloads` builds an archive for each Linux below and keeps it for a while with its run, under Actions, for people signed in to GitHub. It holds the program, this file and the licenses. You need neither Blood nor Clang to use it.
+
+| System | Needs | Tested |
+|---|---|---|
+| Linux x86-64 | glibc 2.34 or newer, any x86-64 processor | Yes, with glibc 2.34 and 2.36 |
+| Linux arm64 | glibc 2.34 or newer | Only on an emulated processor, with glibc 2.34 and 2.36 |
+| Windows x86-64 | Windows 10 or 11, and probably the Microsoft Visual C++ Redistributable | Not yet, and there is no archive. `python check/pack.py dist` builds, tests and packs one on Windows. Blood calls its Windows support experimental. |
+| macOS on Apple Silicon | macOS 15 or newer | Not yet, and there is no archive. `python3 check/pack.py dist` builds, tests and packs one on a Mac. |
+
+glibc 2.34 is in RHEL 9; Ubuntu 22.04 and Debian 12 have newer ones. Alpine Linux has no glibc, so the program does not run there.
+
+To check a download, run `sha256sum -c` with the `.sha256` file beside the archive. `check/archive_test.py` tests an archive in a clean folder.
+
 ## Install
 
 Needs Clang 16 or newer, and Linux (x86-64 or arm64) or macOS 15 on Apple Silicon. Only Linux x86-64 has been tested.
@@ -111,7 +126,7 @@ On 4 cores: Django 0.1 s, VS Code (16,181 files) 1.3 s, the Linux kernel (78,282
 
 - Whether the map helps an agent finish a task or saves tokens.
 - Whether the ranking puts the right files first. It has only been looked over.
-- macOS, Linux arm64 and Windows.
+- macOS and Windows. Linux arm64 has only been tested on an emulated processor.
 
 ## Known limits
 

@@ -7,3 +7,5 @@
 *.o
 *.obj
 /angiogram
+__pycache__/
+/dist/

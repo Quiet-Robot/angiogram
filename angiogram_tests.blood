@@ -148,3 +148,62 @@ test "American spelling in every file" {
         }
     }
 }
+
+priv const BLOOD_LICENSE: str = """
+MIT License
+
+Copyright (c) 2026 Anomaly
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+"""
+
+@tag("files")
+test "the notices in a download hold Blood's license word for word and name the packages built in" {
+    provide { std.sys.SystemFs } {
+        let notices = std.sys.Fs.read_text("THIRD_PARTY_NOTICES")?
+        assert notices.contains(BLOOD_LICENSE)
+        assert notices.contains("UNICODE LICENSE V3")
+        for line in std.text.lines(std.sys.Fs.read_text("package.lock")?) {
+            let parts = std.text.split(line, "\"")
+            if line.trim().starts_with("name: ") { assert notices.contains("`${parts[1]}`") }
+        }
+    }
+}
+
+@tag("files")
+test "the downloads workflow starts only by hand or pull request, pins its actions and can't publish" {
+    provide { std.sys.SystemFs } {
+        let flow = std.sys.Fs.read_text(".github/workflows/downloads.yml")?
+        assert flow.contains("\non:\n  workflow_dispatch:\n  pull_request:\n\npermissions:\n  contents: read\n\njobs:\n")
+        assert std.text.split(flow, "permissions:").len() == 2
+        assert !flow.contains("secrets.") && !flow.contains("github.token")
+        let pinned: u64 = 0
+        for line in std.text.lines(flow) {
+            if !line.contains("uses:") { continue }
+            let commit = std.text.split(std.text.split(line, "@")[1], " ")[0]
+            assert commit.len() == 40
+            let bytes: [u8] = commit
+            for b in bytes { assert (b >= 48 && b <= 57) || (b >= 97 && b <= 102) }
+            pinned += 1
+        }
+        assert pinned == 2
+        for system in ["linux-x86_64", "linux-arm64"] { assert flow.contains(system) }
+        assert std.text.split(flow, "runs-on: ").len() == 2 && flow.contains("runs-on: quietrobot\n")
+    }
+}
