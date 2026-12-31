@@ -188,7 +188,7 @@ priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, st
 pub fn main() -> u8 needs { std.sys.Env } {
     provide { std.sys.SystemFs, std.sys.SystemStdio, std.os.Libc, std.tasks.PoolTasks } {
         try {
-            let c = cli.parse_versioned<Cli>("angiogram", "0.2.0", std.os.args())?
+            let c = cli.parse_versioned<Cli>("angiogram", "0.2.1", std.os.args())?
             run(c)?
         } catch {
             std.sys.IoError { .. } => { std.sys.Stdio.eprintln("angiogram: cannot read that folder"); 1 },
