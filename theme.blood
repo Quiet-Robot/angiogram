@@ -1,0 +1,157 @@
+/// How angiogram looks in a terminal: the intro screen and the colored map. Output without color never passes
+/// through the map half of this file, so agents and pipes get the plain text.
+namespace angiogram
+
+const RED: str = "1;38;5;196"
+const DEEP: str = "38;5;124"
+const GRAY: str = "38;5;244"
+const BOLD: str = "1"
+const TAG: str = "1;38;5;231;48;5;160"
+const METER: u64 = 8
+
+/// Wraps `text` in a terminal color when `on`.
+priv fn paint(on: bool, code: str, text: str) -> str {
+    if on { "\u{1b}[${code}m$text\u{1b}[0m" } else { text.clone() }
+}
+
+/// The mark, one character a square pixel: `#` is the drop, `o` the vessels filled with dye.
+const DROP: [str; 28] = [
+    ".........#.........",
+    ".........#.........",
+    "........###........",
+    "........###........",
+    ".......#####.......",
+    "......#######......",
+    ".....#########.....",
+    ".....#########.....",
+    "....###########....",
+    "...######oo####....",
+    "...######oo####....",
+    "..#######o###oo##..",
+    "..#####oo#o##oo##..",
+    ".###oo#oo#o###o###.",
+    ".###oo##o##o##o###.",
+    "####o###o##o#o#####",
+    "####o##o####oo#####",
+    "#####o#o####o######",
+    "######oo###o#######",
+    "#######oo#o########",
+    "########ooo########",
+    "#########o#########",
+    ".########o########.",
+    ".########o########.",
+    "..#######o#######..",
+    "...######o######...",
+    "....#####o#####....",
+    "......##ooo##......",
+]
+
+/// ANGIOGRAM in tall condensed capitals, `#` a square pixel.
+const NAME: [str; 10] = [
+    ".###. ##...## .####. ## .###. .####. ####. .###. #...#",
+    "##.## ###..## ##..## ## ##.## ##..## ##.## ##.## ##.##",
+    "##.## ###..## ##.... ## ##.## ##.... ##.## ##.## #####",
+    "##.## ####.## ##.... ## ##.## ##.... ##.## ##.## #####",
+    "##### ##.#.## ##.### ## ##.## ##.### ####. ##### ##.##",
+    "##### ##.#### ##.### ## ##.## ##.### ####. ##### ##.##",
+    "##.## ##..### ##..## ## ##.## ##..## ##.#. ##.## ##.##",
+    "##.## ##..### ##..## ## ##.## ##..## ##.## ##.## ##.##",
+    "##.## ##...## ##..## ## ##.## ##..## ##.## ##.## ##.##",
+    "##.## ##...## .####. ## .###. .####. ##.## ##.## ##.##",
+]
+
+/// 256-color reds, light at the top of a shape and deep at the bottom.
+const DROP_REDS: [u64; 14] = [210, 210, 203, 203, 197, 196, 196, 160, 160, 160, 124, 124, 88, 88]
+const NAME_REDS: [u64; 5] = [203, 197, 196, 160, 124]
+
+/// The color of a pixel, or 0 where there is none. Without color the vessels are cut out of the drop.
+priv fn ink(row: str, x: u64, red: u64, color: bool) -> u64 {
+    let pixel = row[x..x + 1]
+    if pixel == "#" { red } else if pixel == "o" && color { 255 } else { 0 }
+}
+
+/// Two pixels, one above the other, as one character.
+priv fn cell(top: u64, low: u64, color: bool) -> str {
+    if top == 0 && low == 0 { return " " }
+    if top == low { return paint(color, "38;5;$top", "█") }
+    if low == 0 { return paint(color, "38;5;$top", "▀") }
+    if top == 0 { return paint(color, "38;5;$low", "▄") }
+    paint(color, "38;5;$top;48;5;$low", "▀")
+}
+
+/// One line of text from two rows of pixels.
+priv fn pixels(top: str, low: str, red: u64, color: bool) -> str {
+    let out = ""
+    for x in 0..top.len() { out.push(cell(ink(top, x, red, color), ink(low, x, red, color), color)) }
+    out
+}
+
+priv fn command(color: bool, run: str, does: str) -> str {
+    "${paint(color, RED, "▸")} ${paint(color, BOLD, run)}${paint(color, GRAY, does)}"
+}
+
+/// What stands right of the drop on line `y`, or nothing.
+priv fn beside(y: u64, color: bool) -> str {
+    if y >= 2 && y < 7 { return pixels(NAME[(y - 2) * 2], NAME[(y - 2) * 2 + 1], NAME_REDS[y - 2], color) }
+    if y == 8 {
+        return "${paint(color, TAG, " OUTLINE ")} of ${paint(color, TAG, " ANY CODEBASE ")} for ${paint(color, TAG, " AI AGENTS ")}"
+    }
+    if y == 10 { return command(color, "angiogram .        ", "  map this folder") }
+    if y == 11 { return command(color, "angiogram . -t 1000", "  a shorter map") }
+    if y == 12 { return command(color, "angiogram . --tags ", "  every definition, with its line") }
+    if y == 13 { return command(color, "angiogram --help   ", "  all options") }
+    ""
+}
+
+/// The screen that `angiogram` alone shows in a terminal.
+priv fn intro(color: bool, version: str) -> str {
+    let out = "\n"
+    for y in 0..DROP.len() / 2 {
+        out.push("  ${pixels(DROP[y * 2], DROP[y * 2 + 1], DROP_REDS[y], color)}   ${beside(y, color)}\n")
+    }
+    out.push("\n  ${paint(color, GRAY, "angiogram $version · the most used files first, and which use which")}\n\n")
+    out
+}
+
+/// A bar for how many files use this one, against the most used file.
+priv fn meter(users: u64, peak: u64) -> str {
+    let full = (users * METER + peak - 1) / peak
+    let bar = ""
+    for _ in 0..full { bar.push("━") }
+    let rest = ""
+    for _ in full..METER { rest.push("─") }
+    "${paint(true, RED, bar)}${paint(true, GRAY, rest)}"
+}
+
+/// The line above the colored map.
+priv fn banner(summary: str) -> str {
+    "${paint(true, TAG, " ● ANGIOGRAM ")} ${paint(true, GRAY, summary.replace("# ", ""))}"
+}
+
+/// One file of the map as a vessel: its name, then a branch for each line under it. `picks` are the places
+/// in `defs` to show, `left` how many are not shown and `peak` the most users any file has.
+priv fn vessel(path: str, users: u64, peak: u64, uses: str, defs: Vec<Def>, picks: Vec<u64>, left: u64) -> str {
+    let out = "\n${paint(true, RED, "●")} ${paint(true, BOLD, path)}"
+    if users > 0 { out.push("  ${meter(users, peak)} ${paint(true, GRAY, "used by $users")}") }
+    out.push("\n")
+    let lines: Vec<str> = []
+    if uses.len() > 0 { lines.push(paint(true, GRAY, "uses: $uses")) }
+    let width: u64 = 0
+    for at in picks { width = std.num.max(width, "${defs[at].line}".len()) }
+    for at in picks {
+        let d = defs[at]
+        let number = "${d.line}"
+        let gap = ""
+        for _ in number.len()..width { gap.push(" ") }
+        let indent = ""
+        for _ in 0..d.depth { indent.push("  ") }
+        lines.push("$gap${paint(true, DEEP, number)}  $indent${d.sig}")
+    }
+    if left > 0 { lines.push(paint(true, GRAY, "+$left more")) }
+    for i in 0..lines.len() {
+        out.push(paint(true, DEEP, if i + 1 == lines.len() { "└─ " } else { "├─ " }))
+        out.push(lines[i])
+        out.push("\n")
+    }
+    out
+}

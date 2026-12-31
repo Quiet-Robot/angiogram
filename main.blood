@@ -15,6 +15,8 @@ priv struct Cli {
     tests: bool,
     @cli.Command(help: "Print JSON, and errors as JSON on standard error")
     json: bool,
+    @cli.Command(help: "Show the intro screen, which `angiogram` alone shows in a terminal")
+    intro: bool,
     @cli.Command(default: "auto", value_name: "WHEN", help: "auto, always or never; auto colors only a terminal")
     color: std.sys.ColorMode,
     @cli.Command(positional: true, default: ".", value_name: "PATH", help: "Folder to map")
@@ -36,15 +38,6 @@ priv struct Pick { at: u64, score: f64 }
 priv fn by_score(a: Pick, b: Pick) -> Ordering {
     if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { std.Ord.cmp(a.at, b.at) }
 }
-
-/// Wraps `text` in a terminal color when `on`.
-priv fn paint(on: bool, code: str, text: str) -> str {
-    if on { "\u{1b}[${code}m$text\u{1b}[0m" } else { text.clone() }
-}
-
-const RED: str = "1;38;5;160"
-const DARK: str = "38;5;131"
-const GRAY: str = "38;5;244"
 
 /// The definitions of a file to show, as places in `defs` from top to bottom, and how many are left out.
 priv fn picked(f: Source, g: Graph) -> (Vec<u64>, u64) {
@@ -79,33 +72,40 @@ priv fn ranked(files: Vec<Source>, g: Graph) -> Vec<u64> {
     [p.at for p in order]
 }
 
-/// One file's part of the map: who uses it, what it uses, and its most used definitions.
-priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool) -> str {
-    let f = files[i]
-    let out = paint(color, RED, f.path)
-    if g.users[i] > 0 { out.push(paint(color, DARK, " (used by ${g.users[i]})")) }
-    out.push("\n")
-    if g.uses[i].len() > 0 {
-        let list = "  uses:"
-        for k in 0..std.num.min(g.uses[i].len(), MAX_USES) {
-            list.push(if k == 0 { " " } else { ", " })
-            list.push(files[g.uses[i][k].to].path)
-        }
-        if g.uses[i].len() > MAX_USES { list.push(", +${g.uses[i].len() - MAX_USES} more") }
-        out.push(paint(color, GRAY, list))
-        out.push("\n")
+/// The files one file uses, the first few by name.
+priv fn used(files: Vec<Source>, g: Graph, i: u64) -> str {
+    let list = ""
+    for k in 0..std.num.min(g.uses[i].len(), MAX_USES) {
+        list.push(if k == 0 { "" } else { ", " })
+        list.push(files[g.uses[i][k].to].path)
     }
+    if g.uses[i].len() > MAX_USES { list.push(", +${g.uses[i].len() - MAX_USES} more") }
+    list
+}
+
+/// One file's part of the map: who uses it, what it uses, and its most used definitions.
+priv fn block(files: Vec<Source>, g: Graph, i: u64) -> str {
+    let f = files[i]
+    let out = f.path.clone()
+    if g.users[i] > 0 { out.push(" (used by ${g.users[i]})") }
+    out.push("\n")
+    if g.uses[i].len() > 0 { out.push("  uses: ${used(files, g, i)}\n") }
     let (picks, left) = picked(f, g)
     for at in picks {
         let d = f.defs[at]
-        out.push(paint(color, DARK, "  ${d.line}: "))
+        out.push("  ${d.line}: ")
         for _ in 0..d.depth { out.push("  ") }
         out.push(d.sig)
         out.push("\n")
     }
-    if left > 0 { out.push(paint(color, GRAY, "  +$left more"))
-        out.push("\n") }
+    if left > 0 { out.push("  +$left more\n") }
     out
+}
+
+/// The same part for a terminal.
+priv fn colored(files: Vec<Source>, g: Graph, i: u64, peak: u64) -> str {
+    let (picks, left) = picked(files[i], g)
+    vessel(files[i].path, g.users[i], peak, used(files, g, i), files[i].defs, picks, left)
 }
 
 /// The languages that the map only estimates, by name, each with its number of files.
@@ -133,17 +133,20 @@ pub fn render(files: Vec<Source>, g: Graph, tokens: u64, color: bool) -> str {
     let out = std.bytes.Bytes.new()
     let shown: u64 = 0
     let size: u64 = 0
+    let peak: u64 = 1
+    for n in g.users { peak = std.num.max(peak, n) }
     for at in ranked(files, g) {
-        let part = block(files, g, at, false)
+        let part = block(files, g, at)
         if tokens > 0 && shown > 0 && (size + part.len()) / 4 > tokens { break }
         size += part.len()
-        out.push_str(if color { block(files, g, at, true) } else { part })
+        out.push_str(if color { colored(files, g, at, peak) } else { part })
         shown += 1
     }
     let found = g.near.any { x => x > 0.0 }
     let how = if found { "closest to the task first" } else if g.want.len() > 0 { "most used first (none match the task)" } else { "most used first" }
-    let head = "# $shown of ${files.len()} source files, $how. Numbers are lines.\n${caveat(files)}"
-    "${paint(color, GRAY, head)}${out.to_str() ?? ""}"
+    let count = "$shown of ${files.len()} source files, $how"
+    let top = if color { banner("$count\n${caveat(files)}") } else { "# $count. Numbers are lines.\n${caveat(files)}" }
+    "$top${out.to_str() ?? ""}"
 }
 
 /// For a folder without any definition: its files, so that the map is never empty.
@@ -242,7 +245,14 @@ priv fn changes(given: Vec<str>) -> Vec<str> needs { std.sys.Stdio } fails { std
     std.text.from_utf8_lossy(all.view_of()).split("\n")
 }
 
+/// Prints the intro screen, colored as `mode` says.
+priv fn welcome(mode: std.sys.ColorMode) -> u8 needs { std.sys.Stdio, std.sys.Env, std.os.Libc } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(intro(mode.is_enabled(1), VERSION))?
+    0
+}
+
 priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env } fails { std.sys.IoError } {
+    if c.intro { return welcome(c.color)? }
     if !c.tests && c.changed.len() > 0 { return misuse(c.json, "unexpected argument '${c.changed[0]}' found") }
     if c.tests && c.tags { return misuse(c.json, "--tests and --tags can't be used together") }
     if c.focus != "" && (c.tests || c.tags) { return misuse(c.json, "--focus only changes the outline, not --tests or --tags") }
@@ -310,8 +320,12 @@ priv fn start(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.S
     if args.len() > 0 && args[0] == "mcp" { return start_server(args.slice(1, args.len())) }
     let json = asks_json(args)
     try {
-        let c = cli.parse_versioned<Cli>("angiogram", VERSION, args)?
-        run(c)?
+        // Alone in a terminal there is a person to greet. A pipe or an agent gets the map, as before.
+        if args.len() == 0 && std.sys.Stdio.is_tty(1) {
+            welcome(.Auto)?
+        } else {
+            run(cli.parse_versioned<Cli>("angiogram", VERSION, args)?)?
+        }
     } catch {
         std.sys.IoError { .. } => complain(json, "unreadable", "cannot read that folder", 1),
         u => {

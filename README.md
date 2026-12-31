@@ -54,6 +54,8 @@ caddy.go (used by 204)
 
 `--focus` takes the task in plain words and lists the files closest to it first. Each file shows fewer definitions, so that more files fit, and those that match the task come first. It works with `--json` too, but not with `--tags` or `--tests`.
 
+`angiogram` on its own in a terminal shows an intro screen; `--intro` shows it anywhere. To a pipe or an agent, `angiogram` on its own still prints the map of the current folder.
+
 Colors show only in a terminal. Output sent to a file, a pipe or an agent is plain text. `--color always` or `never` and `NO_COLOR` override that.
 
 ## Tests a change affects
