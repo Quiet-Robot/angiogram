@@ -7,8 +7,9 @@ priv fn mapped(files: Vec<Source>, sources: Vec<str>, task: str) -> str {
     let want = task_words(task)
     let found: Vec<Hits> = []
     for i in 0..files.len() { found.push(hits(files[i], std.bytes.of_str(sources[i]).view_of(), want)) }
-    let near = closeness(files, g, found, want.len())
-    render_near(files, g, 0, false, want, near)
+    g.near = closeness(files, g, found, want.len())
+    g.want = move want
+    render(files, g, 0, false)
 }
 
 test "words split at camel case and snake case, and lose their endings" {
@@ -43,4 +44,16 @@ test "a task nothing matches leaves the usual order and says so" {
     let src = "def connect(): pass\n"
     let out = mapped([file("db.py", src)], [src.clone()], "kubernetes")
     assert out.starts_with("# 1 of 1 source files, most used first (none match the task).")
+}
+
+test "the JSON outline follows the task too" {
+    let db = "def connect(): pass\n"
+    let mail = "from db import connect\ndef send_receipt(order): pass\n"
+    let files: Vec<Source> = [file("db.py", db), file("mail.py", mail)]
+    let g = link(files)
+    g.want = task_words("receipt")
+    let found: Vec<Hits> = [hits(files[0], std.bytes.of_str(db).view_of(), g.want), hits(files[1], std.bytes.of_str(mail).view_of(), g.want)]
+    g.near = closeness(files, g, found, g.want.len())
+    let out = outline_json(files, [], g, "", 0, "").to_str() ?? ""
+    assert out.find("\"path\":\"mail.py\"")? < out.find("\"path\":\"db.py\"")?
 }

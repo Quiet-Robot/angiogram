@@ -1,0 +1,309 @@
+namespace angiogram
+
+priv fn sources() -> Vec<Source> {
+    [
+        scan("a.py", "def alpha(): pass\nclass Box:\n    def get(self): pass\n", .Python),
+        scan("b.py", "from a import alpha\ndef beta(): alpha()\n", .Python),
+        scan("empty.py", "x = 1\n", .Python),
+        scan("tests/test_a.py", "from a import alpha\ndef test_alpha(): alpha()\n", .Python),
+        scan("z.lua", "function zed() end\n", .Lua),
+    ]
+}
+
+/// The text of `key` in each item of the list `name`.
+priv fn column(doc: str, name: str, key: str) -> Vec<str> {
+    let d = std.json.Doc.parse(doc) ?? std.json.Doc.new()
+    let out: Vec<str> = []
+    if d.root().get(name) is .Some(list) {
+        for i in 0..list.len() { if list.at(i) is .Some(item) { if item.get(key) is .Some(v) { out.push(v.as_str() ?? (if v.as_u64() is .Some(n) { "$n" } else { "?" })) } } }
+    }
+    out
+}
+
+priv fn number(doc: str, key: str) -> u64 {
+    let d = std.json.Doc.parse(doc) ?? std.json.Doc.new()
+    if d.root().get(key) is .Some(v) { v.as_u64() ?? 999999 } else { 999999 }
+}
+
+priv fn yes(doc: str, key: str) -> bool {
+    let d = std.json.Doc.parse(doc) ?? std.json.Doc.new()
+    if d.root().get(key) is .Some(v) { v.as_bool() ?? false } else { false }
+}
+
+priv fn text_of(b: std.bytes.Bytes) -> str { b.to_str() ?? "" }
+
+/// One document, on one line.
+priv fn one_line(doc: str) -> bool { doc.ends_with("}\n") && doc.lines().len() == 1 && parses(doc) }
+
+priv fn parses(doc: str) -> bool { try { let _ = std.json.Doc.parse(doc)?; true } catch { std.json.Bad { .. } => false } }
+
+test "JSON outline: the shape, in the order of the text" {
+    let files = sources()
+    let g = link(files)
+    let doc = text_of(outline_json(files, [], g, "", 0, ""))
+    assert one_line(doc)
+    assert doc.starts_with("{\"version\":1,\"kind\":\"outline\",\"total\":4,\"items\":[{\"path\":\"a.py\",\"used_by\":2,\"uses\":[],\"uses_more\":0,\"definitions\":[{\"line\":1,\"depth\":0,\"name\":\"alpha\",\"signature\":\"def alpha()\"},")
+    assert doc.ends_with("],\"more\":0,\"source_files\":5,\"approximate\":[{\"language\":\"Lua\",\"files\":1}]}\n")
+    let shown: Vec<str> = []
+    for l in render(files, g, 0, false).lines() { if !l.starts_with("#") && !l.starts_with(" ") { shown.push(l.split(" (used by")[0].clone()) } }
+    assert column(doc, "items", "path") == shown
+}
+
+test "JSON tags and files: the same lines as the text" {
+    let files = sources()
+    let doc = text_of(tags_json(files))
+    assert one_line(doc)
+    assert number(doc, "version") == 1
+    assert column(doc, "items", "name") == ["alpha", "Box", "get", "beta", "test_alpha", "zed"]
+    assert column(doc, "items", "line") == ["1", "2", "3", "2", "2", "1"]
+    let list = text_of(outline_json([], ["b.txt", "a.txt"], link([]), "", 0, ""))
+    assert list == "{\"version\":1,\"kind\":\"files\",\"total\":2,\"items\":[{\"path\":\"a.txt\"},{\"path\":\"b.txt\"}],\"more\":0}\n"
+}
+
+test "JSON outline of one file or folder" {
+    let files = sources()
+    let g = link(files)
+    assert column(text_of(outline_json(files, [], g, "tests", 0, "")), "items", "path") == ["tests/test_a.py"]
+    assert column(text_of(outline_json(files, [], g, "b.py", 0, "")), "items", "path") == ["b.py"]
+    assert column(text_of(outline_json(files, ["empty.py", "a.py"], g, "empty.py", 0, "")), "items", "path") == ["empty.py"]
+    assert number(text_of(outline_json(files, [], g, "test", 0, "")), "total") == 0
+}
+
+test "JSON: odd names and signatures come back as they were" {
+    let odd = "q\"\\\n\r\t\u{1}\u{7f}\u{2028}\u{fffd}\u{1f600}.py"
+    let files: Vec<Source> = [scan(odd, "def f(a=\"\\\"\u{1}\u{2028}\"): pass\n", .Python)]
+    let g = link(files)
+    let doc = text_of(outline_json(files, [], g, "", 0, "a \"notice\""))
+    assert one_line(doc)
+    assert column(doc, "items", "path") == [odd.clone()]
+    let d = std.json.Doc.parse(doc)?
+    let .Some(items) = d.root().get("items") else { assert false; return }
+    let .Some(item) = items.at(0) else { assert false; return }
+    let .Some(defs) = item.get("definitions") else { assert false; return }
+    let .Some(def) = defs.at(0) else { assert false; return }
+    let .Some(sig) = def.get("signature") else { assert false; return }
+    assert (sig.as_str() ?? "") == files[0].defs[0].sig
+    let tags = text_of(tags_json(files))
+    assert one_line(tags)
+    assert column(tags, "items", "path") == [odd.clone()]
+    let r = affected_paths(files, g, [odd.clone(), "\"gone\n.py\""], ".", "/x")
+    let tests = text_of(tests_json(r, 0, ""))
+    assert one_line(tests)
+    assert column(tests, "unsure", "path") == [odd.clone(), "\"gone\n.py\""]
+}
+
+test "JSON limit: counts every byte, keeps the first item and says how many are left out" {
+    let files: Vec<Source> = []
+    let paths: Vec<str> = []
+    for i in 0..130 {
+        let path = if i < 10 { "f00$i.py" } else if i < 100 { "f0$i.py" } else { "f$i.py" }
+        files.push(scan(path, "def name$i(): pass\n", .Python))
+        paths.push(path)
+    }
+    let g = link(files)
+    let none = link([])
+    for t in 1..6000u64 {
+        if t > 400 && t % 7 != 0 { continue }
+        for doc in [text_of(outline_json(files, [], g, "", t, "")), text_of(outline_json([], paths, none, "", t, ""))] {
+            let shown = column(doc, "items", "path").len()
+            assert shown > 0
+            assert shown + number(doc, "more") == 130
+            assert shown == 1 || doc.len() / 4 <= t
+        }
+    }
+    let all = text_of(outline_json(files, [], g, "", 0, ""))
+    assert number(all, "more") == 0
+    // Exactly enough is enough.
+    assert text_of(outline_json(files, [], g, "", all.len() / 4, "")) == all
+    assert text_of(outline_json(files, [], g, "", std.u64.MAX, "")) == all
+}
+
+test "JSON tests: complete only when the text ends with 0" {
+    let files = sources()
+    let g = link(files)
+    let cases: Vec<(Vec<str>, u8)> = [(["tests/test_a.py"], 0), (["a.py"], 0), (["gone.py", "a.py"], 3), ([], 3), (["../x.py"], 3)]
+    for (paths, want) in cases {
+        let r = affected_paths(files, g, paths, ".", "/x")
+        let doc = text_of(tests_json(r, 0, ""))
+        assert r.code() == want
+        assert one_line(doc)
+        assert yes(doc, "complete") == (want == 0)
+        assert yes(doc, "no_changes") == (paths.len() == 0)
+        assert column(doc, "items", "path").len() == r.tests.len()
+        assert column(doc, "unsure", "why").len() == r.unsure.len()
+    }
+    assert text_of(tests_json(affected_paths(files, g, ["a.py", "../x.py"], ".", "/x"), 0, ""))
+        == "{\"version\":1,\"kind\":\"tests\",\"total\":1,\"items\":[{\"distance\":1,\"path\":\"tests/test_a.py\"}],\"more\":0,\"complete\":false,\"no_changes\":false,\"unsure\":[],\"unsure_more\":0,\"outside\":[\"../x.py\"]}\n"
+    // A list that is cut is not complete.
+    let many = Affected { tests: [Near { distance: 1, path: "tests/test_$i.py" } for i in 0..500], unsure: [], outside: [], empty: false }
+    let cut = text_of(tests_json(many, 1000, ""))
+    assert number(cut, "more") > 0 && !yes(cut, "complete") && cut.len() / 4 <= 1000
+}
+
+test "JSON find: every definition, and only files that use one" {
+    let files: Vec<Source> = [
+        scan("a.py", "def alpha(): pass\ndef go(): pass\n", .Python),
+        scan("b.py", "from a import alpha\ndef beta(): alpha()\n", .Python),
+        scan("c.py", "def alpha(): pass\n", .Python),
+        scan("word.py", "alpha = 1\nprint(alpha)\n", .Python),
+    ]
+    let g = link(files)
+    let doc = text_of(find_json(files, g, "alpha", 0, ""))
+    assert one_line(doc)
+    assert column(doc, "items", "path") == ["a.py", "c.py"]
+    // word.py has a variable of that name. It may mean another one, but it is not among the files that use one.
+    assert doc.ends_with("\"more\":0,\"name\":\"alpha\",\"users_known\":false,\"used_by\":[\"b.py\"],\"used_by_more\":0,\"possible_users\":[\"word.py\"],\"possible_users_more\":0}\n")
+    let short = text_of(find_json(files, g, "go", 0, ""))
+    assert number(short, "total") == 1 && !yes(short, "users_known")
+    let nothing = text_of(find_json(files, g, "nowhere", 0, ""))
+    assert number(nothing, "total") == 0 && nothing.ends_with("\"users_known\":true,\"used_by\":[],\"used_by_more\":0,\"possible_users\":[],\"possible_users_more\":0}\n")
+}
+
+test "JSON find: the lists stay within the limit" {
+    let files: Vec<Source> = []
+    for i in 0..300 { files.push(scan("a$i.py", "def alpha(): pass\n", .Python)) }
+    for i in 0..300 { files.push(scan("b$i.py", "from a1 import alpha\nalpha()\n", .Python)) }
+    let doc = text_of(find_json(files, link(files), "alpha", 2000, "notice"))
+    assert one_line(doc) && doc.len() / 4 <= 2000
+    assert number(doc, "more") > 0 && column(doc, "items", "path").len() + number(doc, "more") == 300
+}
+
+/// Runs the program with `args`: its standard output, its standard error and its exit code.
+priv fn program(args: Vec<str>) -> (str, str, u8) needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Process, Alarm } {
+    provide { std.sys.Stdio.Capture } {
+        let code = start(args)
+        (std.sys.Stdio.Capture.stdout_text() ?? "?", std.sys.Stdio.Capture.stderr_text() ?? "?", code)
+    }
+}
+
+test "JSON errors: one line on standard error, with the exit code of the text" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.SystemProcess, Alarm } {
+        let cases: Vec<(Vec<str>, str, u8)> = [
+            (["--wat"], "usage", 2), (["--tests", "--tags"], "usage", 2), ([".", "extra"], "usage", 2), (["-t", "x"], "usage", 2),
+            (["/no such \"folder\""], "unreadable", 1), (["/no such \"folder\"", "--tests", "a"], "unreadable", 1),
+        ]
+        for (args, name, want) in cases {
+            let (_, plain, before) = program(args)
+            assert before == want && !plain.starts_with("{")
+            let with: Vec<str> = ["--json"]
+            for a in args { with.push(a.clone()) }
+            let (out, err, code) = program(with)
+            assert out == "" && code == want
+            assert one_line(err)
+            assert err.starts_with("{\"version\":1,\"error\":{\"code\":\"$name\",\"message\":\"")
+            assert err.ends_with(",\"exit\":$want}}\n")
+        }
+        // After `--` it is a folder's name.
+        let (_, err, _) = program(["--", "--json"])
+        assert err == "angiogram: cannot read that folder\n"
+        let (help, none, code) = program(["--json", "--help"])
+        assert help.contains("--json") && none == "" && code == 0
+    }
+}
+
+test "--json on a folder: documents on standard output" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.SystemProcess, Alarm } {
+        let dir = std.r#test.TempDir.with_prefix("angiogram")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        std.sys.write_text(dir.join("a.py"), "def alpha(): pass\n")?
+        std.sys.write_text(dir.join("test_a.py"), "from a import alpha\ndef test_alpha(): alpha()\n")?
+        let root = dir.path().clone()
+        let (out, err, code) = program([root.clone(), "--json"])
+        assert one_line(out) && err == "" && code == 0
+        assert column(out, "items", "path") == ["a.py", "test_a.py"]
+        let (tags, _, _) = program([root.clone(), "--json", "--tags"])
+        assert column(tags, "items", "name") == ["alpha", "test_alpha"]
+        let (tests, quiet, fine) = program([root.clone(), "--json", "--tests", "a.py"])
+        assert column(tests, "items", "path") == ["test_a.py"] && quiet == "" && fine == 0
+        let (unsure, why, three) = program([root.clone(), "--json", "--tests", "gone.py"])
+        assert one_line(unsure) && one_line(why) && three == 3
+        assert why.starts_with("{\"version\":1,\"error\":{\"code\":\"cannot_tell\"")
+    }
+}
+
+/// The end of what `find` says about `name`: its uses.
+priv fn uses_of(files: Vec<Source>, name: str) -> str {
+    let doc = text_of(find_json(files, link(files), name, 0, ""))
+    assert one_line(doc)
+    doc.split("\"users_known\":")[1].trim()
+}
+
+test "JSON find: a use without a link is a possible one, and the uses are not known" {
+    let go: Vec<Source> = [
+        scan("lib.go", "package mylib\n\nfunc JoinAddress(a string) string { return a }\n", .Go),
+        scan("other/other.go", "package other\n\nfunc Other() {}\n", .Go),
+        scan("sub/app.go", "package app\n\nimport \"example.com/mylib\"\n\nfunc Start() string { return mylib.JoinAddress(\"x\") }\n", .Go),
+    ]
+    assert uses_of(go, "JoinAddress") == "false,\"used_by\":[],\"used_by_more\":0,\"possible_users\":[\"sub/app.go\"],\"possible_users_more\":0}"
+    assert uses_of(go, "Other") == "true,\"used_by\":[],\"used_by_more\":0,\"possible_users\":[],\"possible_users_more\":0}"
+    let py: Vec<Source> = [
+        scan("a.py", "LIMIT = 5\nclass Box:\n    def fetch(self): pass\n", .Python),
+        scan("b.py", "class Cup:\n    def fetch(self): return self.box.fetch()\n", .Python),
+        scan("c.py", "def go(x): x.fetch()\n", .Python),
+        scan("d.py", "call('fetch')\n", .Python),
+        scan("e.py", "from a import LIMIT\nprint(LIMIT)\n", .Python),
+    ]
+    // A file with a definition of its own can use the other one, and a string can be a use.
+    assert uses_of(py, "fetch").starts_with("false,\"used_by\":[],\"used_by_more\":0,\"possible_users\":[\"b.py\",\"c.py\",\"d.py\"]")
+    // Not listed as a definition, but used.
+    assert uses_of(py, "LIMIT").starts_with("false,") && uses_of(py, "LIMIT").contains("\"e.py\"")
+}
+
+test "JSON find: possible uses stay within the limit too" {
+    let files: Vec<Source> = [scan("a.py", "class Box:\n    def fetch(self): pass\n", .Python)]
+    for i in 0..900 { files.push(scan("u$i.py", "def go$i(x): x.fetch()\n", .Python)) }
+    let g = link(files)
+    for t in [200u64, 1000, 2000] {
+        let doc = text_of(find_json(files, g, "fetch", t, "notice"))
+        assert one_line(doc) && doc.len() / 4 <= t
+        assert number(doc, "possible_users_more") > 0 && number(doc, "possible_users_more") < 900
+    }
+}
+
+test "JSON find: a file that defines the name counts when it also uses it" {
+    let one: Vec<Source> = [scan("x.py", "def alpha(): pass\ndef main():\n    alpha()\ndef quiet(): pass\n", .Python)]
+    assert uses_of(one, "alpha") == "true,\"used_by\":[\"x.py\"],\"used_by_more\":0,\"possible_users\":[],\"possible_users_more\":0}"
+    assert uses_of(one, "quiet") == "true,\"used_by\":[],\"used_by_more\":0,\"possible_users\":[],\"possible_users_more\":0}"
+    let two: Vec<Source> = [
+        scan("a.py", "def one(): pass\none()\n", .Python),
+        scan("b.py", "def one(): return one\n", .Python),
+        scan("c.py", "def one(): pass\n", .Python),
+    ]
+    assert uses_of(two, "one") == "true,\"used_by\":[\"a.py\",\"b.py\"],\"used_by_more\":0,\"possible_users\":[],\"possible_users_more\":0}"
+    // Its own method, a method of anything, and a name in a string.
+    let methods: Vec<Source> = [scan("m.py", "class Box:\n    def fetch(self): pass\n    def close(self): self.fetch()\n    def named(self): pass\ndef go(x):\n    x.close()\n    call('named')\n", .Python)]
+    assert uses_of(methods, "fetch").starts_with("true,\"used_by\":[\"m.py\"]")
+    assert uses_of(methods, "close") == "false,\"used_by\":[],\"used_by_more\":0,\"possible_users\":[\"m.py\"],\"possible_users_more\":0}"
+    assert uses_of(methods, "named") == "false,\"used_by\":[],\"used_by_more\":0,\"possible_users\":[\"m.py\"],\"possible_users_more\":0}"
+}
+
+test "JSON find: a defining file in other languages" {
+    let cases: Vec<(str, Lang, str)> = [
+        ("a.ts", .Script, "export function alpha() {}\nexport const quiet = () => 1\nalpha()\n"),
+        ("a.go", .Go, "package a\n\nfunc alpha() {}\nfunc quiet() {}\nfunc main() { alpha() }\n"),
+        ("a.rs", .Rust, "fn alpha() {}\nfn quiet() {}\nfn main() { alpha() }\n"),
+        ("a.c", .C, "static int alpha(void) { return 1; }\nstatic int quiet(void) { return 1; }\nint main(void) { return alpha(); }\n"),
+        ("a.rb", .Ruby, "def alpha\nend\ndef quiet\nend\nalpha\n"),
+        ("a.sh", .Shell, "alpha() {\n  true\n}\nquiet() {\n  true\n}\nalpha\n"),
+    ]
+    for (path, lang, src) in cases {
+        let files: Vec<Source> = [scan(path, src, lang)]
+        assert uses_of(files, "alpha") == "true,\"used_by\":[\"$path\"],\"used_by_more\":0,\"possible_users\":[],\"possible_users_more\":0}"
+        assert uses_of(files, "quiet") == "true,\"used_by\":[],\"used_by_more\":0,\"possible_users\":[],\"possible_users_more\":0}"
+    }
+    // A use in the body of a macro, and one in the template of a Vue file.
+    let c: Vec<Source> = [scan("m.c", "int alpha(void) { return 1; }\n#define RUN() alpha()\n", .C)]
+    assert uses_of(c, "alpha").contains("\"m.c\"")
+    let vue: Vec<Source> = [scan("v.vue", "<template><p @click=\"alpha\"/></template>\n<script>\nfunction alpha() {}\n</script>\n", .Script)]
+    assert uses_of(vue, "alpha").contains("\"v.vue\"")
+    let still: Vec<Source> = [scan("v.vue", "<template><p/></template>\n<script>\nfunction alpha() {}\n</script>\n", .Script)]
+    assert uses_of(still, "alpha").starts_with("true,\"used_by\":[],")
+}
+
+test "JSON find: a second definition alone is not a use, even with a link to the first" {
+    let files: Vec<Source> = [
+        scan("a.py", "def alpha(): pass\ndef other(): pass\n", .Python),
+        scan("b.py", "from a import other\ndef alpha(): pass\nother()\n", .Python),
+    ]
+    assert uses_of(files, "alpha") == "true,\"used_by\":[],\"used_by_more\":0,\"possible_users\":[],\"possible_users_more\":0}"
+}

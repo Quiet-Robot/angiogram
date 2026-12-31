@@ -50,7 +50,7 @@ priv fn stem_len(word: [u8]) -> u64 {
 }
 
 /// Puts the word `s[from..to]` into `buf`, lowercase and without its ending, and returns its key.
-priv fn word_key(s: [u8], from: u64, to: u64, mut buf: std.bytes.Bytes) -> u64 {
+priv fn part_key(s: [u8], from: u64, to: u64, mut buf: std.bytes.Bytes) -> u64 {
     buf.clear()
     for i in from..to { buf.push_byte(if upper(s[i]) { s[i] + 32 } else { s[i] }) }
     let n = buf.len()
@@ -65,7 +65,7 @@ priv fn word_key(s: [u8], from: u64, to: u64, mut buf: std.bytes.Bytes) -> u64 {
 }
 
 /// Calls `each` with the key of every word of at least two bytes.
-priv fn words(s: [u8], mut out: Vec<u64>) {
+priv fn word_keys(s: [u8], mut out: Vec<u64>) {
     let buf = std.bytes.Bytes.new()
     let i: u64 = 0
     while i < s.len() {
@@ -74,7 +74,7 @@ priv fn words(s: [u8], mut out: Vec<u64>) {
             continue
         }
         let j = word_end(s, i)
-        if j - i > 1 { out.push(word_key(s, i, j, mut buf)) }
+        if j - i > 1 { out.push(part_key(s, i, j, mut buf)) }
         i = j
     }
 }
@@ -82,9 +82,9 @@ priv fn words(s: [u8], mut out: Vec<u64>) {
 /// The distinct words of a task that say something.
 pub fn task_words(task: str) -> Vec<u64> {
     let common: Vec<u64> = []
-    words(std.bytes.of_str(COMMON).view_of(), mut common)
+    word_keys(std.bytes.of_str(COMMON).view_of(), mut common)
     let all: Vec<u64> = []
-    words(std.bytes.of_str(task).view_of(), mut all)
+    word_keys(std.bytes.of_str(task).view_of(), mut all)
     let out: Vec<u64> = []
     for k in all {
         if out.len() < MAX_WORDS && !common.contains(k) && !out.contains(k) { out.push(k) }
@@ -108,17 +108,17 @@ pub fn hits(f: Source, src: [u8], want: Vec<u64>) -> Hits {
     let defs: Vec<u64> = Vec.filled(want.len(), 0)
     let in_path: Vec<bool> = Vec.filled(want.len(), false)
     let all: Vec<u64> = []
-    words(src, mut all)
+    word_keys(src, mut all)
     let len = all.len()
     for k in all { for w in 0..want.len() { if want[w] == k { text[w] += 1 } } }
     let path: Vec<u64> = []
     let dot = f.path.split(".")
     let stem = if dot.len() > 1 { f.path[0..f.path.len() - dot[dot.len() - 1].len()].clone() } else { f.path.clone() }
-    words(std.bytes.of_str(stem).view_of(), mut path)
+    word_keys(std.bytes.of_str(stem).view_of(), mut path)
     for w in 0..want.len() { in_path[w] = path.contains(want[w]) }
     for d in f.defs {
         let line: Vec<u64> = []
-        words(std.bytes.of_str(d.sig).view_of(), mut line)
+        word_keys(std.bytes.of_str(d.sig).view_of(), mut line)
         for w in 0..want.len() { if line.contains(want[w]) && defs[w] < 3 { defs[w] += 1 } }
     }
     Hits { text, defs, in_path, len }
@@ -128,7 +128,7 @@ pub fn hits(f: Source, src: [u8], want: Vec<u64>) -> Hits {
 pub fn matches(sig: str, want: Vec<u64>) -> u64 {
     if want.len() == 0 { return 0 }
     let line: Vec<u64> = []
-    words(std.bytes.of_str(sig).view_of(), mut line)
+    word_keys(std.bytes.of_str(sig).view_of(), mut line)
     let n: u64 = 0
     for k in want { if line.contains(k) { n += 1 } }
     n
@@ -175,4 +175,36 @@ pub fn closeness(files: Vec<Source>, g: Graph, all: Vec<Hits>, words_wanted: u64
         if is_aside(files[i].path) { score[i] = score[i] * 0.5 }
     }
     score
+}
+
+priv struct Looked { at: u64, hits: Hits }
+
+/// The hits of the file at `path`, read the way the scanner reads it. A file that can no longer be read has none.
+priv fn read_hits(path: str, f: Source, want: Vec<u64>) -> Hits needs { std.sys.Fs } {
+    let src = std.sys.Fs.read_regular_bounded_nofollow(path, MAX_FILE) ?? return hits(f, [], want)
+    hits(f, src.view_of(), want)
+}
+
+/// Points the outline at `task`: reads the files again for its words and scores each one.
+/// A task without any word that says something changes nothing.
+pub fn aim(root: str, files: Vec<Source>, mut g: Graph, task: str, jobs: u64) needs { std.sys.Fs, std.tasks.Tasks, std.os.Libc } {
+    let want = task_words(task)
+    if want.len() == 0 { return }
+    let n = std.num.clamp(if jobs > 0 { jobs } else { std.os.cpu_count() }, 1, 32)
+    let parts: Vec<Vec<Looked>> = std.tasks.run_workers(n) { w =>
+        let mine: Vec<Looked> = []
+        let i = w
+        while i < files.len() {
+            mine.push(Looked { at: i, hits: read_hits(std.path.join(root, files[i].path), files[i], want) })
+            i += n
+        }
+        mine
+    }
+    let found: Vec<Looked> = []
+    for p in move parts { found.append_move(move p) }
+    found.sort_by { a, b => std.Ord.cmp(a.at, b.at) }
+    let all: Vec<Hits> = []
+    for p in move found { all.push(move p.hits) }
+    g.near = closeness(files, g, all, want.len())
+    g.want = move want
 }

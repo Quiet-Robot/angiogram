@@ -11,12 +11,19 @@ priv struct Cli {
     focus: str,
     @cli.Command(help: "Print every definition as path:line:name, unranked")
     tags: bool,
-    @cli.Command(default: "auto", value_name: "WHEN", help: "auto, always or never; auto colours only a terminal")
+    @cli.Command(help: "List the test files that changed files affect, as distance and path; exits with 3 when it can't tell")
+    tests: bool,
+    @cli.Command(help: "Print JSON, and errors as JSON on standard error")
+    json: bool,
+    @cli.Command(default: "auto", value_name: "WHEN", help: "auto, always or never; auto colors only a terminal")
     color: std.sys.ColorMode,
     @cli.Command(positional: true, default: ".", value_name: "PATH", help: "Folder to map")
     path: str,
+    @cli.Command(positional: true, value_name: "FILE", help: "With --tests: the changed files; without any, they are read from standard input")
+    changed: Vec<str>,
 }
 
+const VERSION: str = "0.2.1"
 const MAX_FILE: u64 = 1_000_000
 const MAX_DEFS: u64 = 15
 const MAX_USES: u64 = 5
@@ -30,18 +37,50 @@ priv fn by_score(a: Pick, b: Pick) -> Ordering {
     if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { std.Ord.cmp(a.at, b.at) }
 }
 
-/// Wraps `text` in a terminal colour when `on`.
+/// Wraps `text` in a terminal color when `on`.
 priv fn paint(on: bool, code: str, text: str) -> str {
     if on { "\u{1b}[${code}m$text\u{1b}[0m" } else { text.clone() }
 }
 
 const RED: str = "1;38;5;160"
 const DARK: str = "38;5;131"
-const GREY: str = "38;5;244"
+const GRAY: str = "38;5;244"
+
+/// The definitions of a file to show, as places in `defs` from top to bottom, and how many are left out.
+priv fn picked(f: Source, g: Graph) -> (Vec<u64>, u64) {
+    let picks: Vec<Pick> = []
+    for k in 0..f.defs.len() {
+        let d = f.defs[k]
+        if d.hidden { continue }
+        let uses = if d.depth == 0 { (g.mentions.get_cloned(d.key) ?? 0) + 1 } else { 0 }
+        picks.push(Pick { at: k, score: uses.to_f64() + 1_000_000_000.0 * matches(d.sig, g.want).to_f64() })
+    }
+    picks.sort_by(by_score)
+    let limit = if g.want.len() > 0 { FOCUS_DEFS } else { MAX_DEFS }
+    let left = if picks.len() > limit { picks.len() - limit } else { 0 }
+    picks.truncate(limit)
+    let out = [p.at for p in picks]
+    out.sort()
+    (out, left)
+}
+
+/// The files with definitions, the best-ranked first; tests and vendored code after the rest.
+/// With a task, the files close to it come before all others, the closest first.
+priv fn ranked(files: Vec<Source>, g: Graph) -> Vec<u64> {
+    let order: Vec<Pick> = []
+    for i in 0..files.len() {
+        // Every rank is below 1, so this puts the project's own files above tests and vendored code.
+        let own = if is_aside(files[i].path) { 0.0 } else { 1.0 }
+        let close = g.near.len() > 0 && g.near[i] > 0.0
+        let score = if close { g.near[i] + g.rank[i] * 0.000_001 } else { own + g.rank[i] - 2.0 }
+        if files[i].defs.len() > 0 { order.push(Pick { at: i, score }) }
+    }
+    order.sort_by(by_score)
+    [p.at for p in order]
+}
 
 /// One file's part of the map: who uses it, what it uses, and its most used definitions.
-/// With the words of a task in `want`, the definitions that have them come first.
-priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool, want: Vec<u64>) -> str {
+priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool) -> str {
     let f = files[i]
     let out = paint(color, RED, f.path)
     if g.users[i] > 0 { out.push(paint(color, DARK, " (used by ${g.users[i]})")) }
@@ -53,78 +92,58 @@ priv fn block(files: Vec<Source>, g: Graph, i: u64, color: bool, want: Vec<u64>)
             list.push(files[g.uses[i][k].to].path)
         }
         if g.uses[i].len() > MAX_USES { list.push(", +${g.uses[i].len() - MAX_USES} more") }
-        out.push(paint(color, GREY, list))
+        out.push(paint(color, GRAY, list))
         out.push("\n")
     }
-    let picks: Vec<Pick> = []
-    for k in 0..f.defs.len() {
-        let d = f.defs[k]
-        if d.hidden { continue }
-        let uses = if d.depth == 0 { (g.mentions.get_cloned(d.key) ?? 0) + 1 } else { 0 }
-        picks.push(Pick { at: k, score: uses.to_f64() + 1_000_000_000.0 * matches(d.sig, want).to_f64() })
-    }
-    picks.sort_by(by_score)
-    let limit = if want.len() > 0 { FOCUS_DEFS } else { MAX_DEFS }
-    let left = if picks.len() > limit { picks.len() - limit } else { 0 }
-    picks.truncate(limit)
-    picks.sort_by { a, b => std.Ord.cmp(a.at, b.at) }
-    for p in picks {
-        let d = f.defs[p.at]
+    let (picks, left) = picked(f, g)
+    for at in picks {
+        let d = f.defs[at]
         out.push(paint(color, DARK, "  ${d.line}: "))
         for _ in 0..d.depth { out.push("  ") }
         out.push(d.sig)
         out.push("\n")
     }
-    if left > 0 { out.push(paint(color, GREY, "  +$left more"))
+    if left > 0 { out.push(paint(color, GRAY, "  +$left more"))
         out.push("\n") }
     out
 }
 
-/// Which languages the map only estimates, or an empty string.
-priv fn caveat(files: Vec<Source>) -> str {
+/// The languages that the map only estimates, by name, each with its number of files.
+priv fn estimated(files: Vec<Source>) -> Vec<(str, u64)> {
     let counts: Map<str, u64> = Map.new()
     for f in files {
         let sp = spec(f.lang)
         if !sp.exact && f.defs.len() > 0 { counts.insert(sp.title.clone(), (counts.get_cloned(sp.title) ?? 0) + 1) }
     }
+    let out: Vec<(str, u64)> = []
+    counts.for_each { title, n => out.push((title.clone(), n)) }
+    out.sort_by { a, b => std.Ord.cmp(a.0, b.0) }
+    out
+}
+
+/// What the map says about them, or an empty string.
+priv fn caveat(files: Vec<Source>) -> str {
     let names: Vec<str> = []
-    counts.for_each { title, n => names.push("$title ($n)") }
-    names.sort()
+    for (title, n) in estimated(files) { names.push("$title ($n)") }
     if names.len() == 0 { "" } else { "# Approximate, by files: ${std.text.join(names, ", ")}.\n" }
 }
 
 /// The map, best-ranked files first, cut near `tokens`.
 pub fn render(files: Vec<Source>, g: Graph, tokens: u64, color: bool) -> str {
-    render_near(files, g, tokens, color, [], [])
-}
-
-/// The map for a task. `want` holds the task's words and `near` each file's closeness to them;
-/// without a task both are empty.
-pub fn render_near(files: Vec<Source>, g: Graph, tokens: u64, color: bool, want: Vec<u64>, near: Vec<f64>) -> str {
-    let order: Vec<Pick> = []
-    for i in 0..files.len() {
-        // Every rank is below 1, so this puts the project's own files above tests and vendored code.
-        let own = if is_aside(files[i].path) { 0.0 } else { 1.0 }
-        // Files close to the task go first, by closeness. The rest keep their usual order behind them.
-        let close = near.len() > 0 && near[i] > 0.0
-        let score = if close { near[i] + g.rank[i] * 0.000_001 } else { own + g.rank[i] - 2.0 }
-        if files[i].defs.len() > 0 { order.push(Pick { at: i, score }) }
-    }
-    order.sort_by(by_score)
     let out = std.bytes.Bytes.new()
     let shown: u64 = 0
     let size: u64 = 0
-    for p in order {
-        let part = block(files, g, p.at, false, want)
+    for at in ranked(files, g) {
+        let part = block(files, g, at, false)
         if tokens > 0 && shown > 0 && (size + part.len()) / 4 > tokens { break }
         size += part.len()
-        out.push_str(if color { block(files, g, p.at, true, want) } else { part })
+        out.push_str(if color { block(files, g, at, true) } else { part })
         shown += 1
     }
-    let found = near.any { x => x > 0.0 }
-    let how = if found { "closest to the task first" } else if want.len() > 0 { "most used first (none match the task)" } else { "most used first" }
+    let found = g.near.any { x => x > 0.0 }
+    let how = if found { "closest to the task first" } else if g.want.len() > 0 { "most used first (none match the task)" } else { "most used first" }
     let head = "# $shown of ${files.len()} source files, $how. Numbers are lines.\n${caveat(files)}"
-    "${paint(color, GREY, head)}${out.to_str() ?? ""}"
+    "${paint(color, GRAY, head)}${out.to_str() ?? ""}"
 }
 
 /// For a folder without any definition: its files, so that the map is never empty.
@@ -147,38 +166,28 @@ priv fn is_binary(s: [u8]) -> bool {
     false
 }
 
-priv fn load(path: str, rel: str, lang: Lang) -> Option<Source> needs { std.sys.Fs } {
-    let src = std.sys.Fs.read(path) ?? return .None
-    if src.len() > MAX_FILE || is_binary(src.view_of()) { return .None }
-    .Some(scan(rel, src.view_of(), lang))
+priv fn load(path: str, rel: str, lang: Lang, full: bool) -> Option<Source> needs { std.sys.Fs } {
+    let src = std.sys.Fs.read_regular_bounded_nofollow(path, MAX_FILE) ?? return .None
+    if is_binary(src.view_of()) { return .None }
+    .Some(scan_file(rel, src.view_of(), lang, full))
 }
 
 priv struct Job { path: str, rel: str, lang: Lang }
 
-priv struct Looked { at: u64, hits: Hits }
-
-/// Reads the files again for the words of the task, in the order of `files`.
-priv fn look(root: str, files: Vec<Source>, want: Vec<u64>, n: u64) -> Vec<Hits> needs { std.sys.Fs, std.tasks.Tasks } {
-    let parts: Vec<Vec<Looked>> = std.tasks.run_workers(n) { w =>
-        let mine: Vec<Looked> = []
-        let i = w
-        while i < files.len() {
-            let src = std.sys.Fs.read(std.path.join(root, files[i].path)) ?? []
-            mine.push(Looked { at: i, hits: hits(files[i], src.view_of(), want) })
-            i += n
-        }
-        mine
+/// Never opens an ignore file that is a link, as it can lead out of the folder.
+priv layer std.sys.Fs.NoLinks: std.sys.Fs needs { std.sys.Fs } {
+    fn open(path: str, how: std.sys.OpenHow) -> std.os.Fd fails { std.sys.IoError } {
+        std.sys.Fs.open(path, if how is .ReadNonBlock { std.sys.OpenHow.ReadNonBlockNoFollow } else { how })?
     }
-    let found: Vec<Looked> = []
-    for p in move parts { found.append_move(move p) }
-    found.sort_by { a, b => std.Ord.cmp(a.at, b.at) }
-    let out: Vec<Hits> = []
-    for p in move found { out.push(move p.hits) }
-    out
+    ..
 }
 
-priv fn find_jobs(root: str, mut paths: Vec<str>) -> Vec<Job> needs { std.sys.Fs } {
-    let w = walk.Walk.new(walk.Options.from_strs([root.clone()]))
+/// With `closed`, ignore rules from outside the folder don't count.
+priv fn find_jobs(root: str, closed: bool, mut paths: Vec<str>) -> Vec<Job> needs { std.sys.Fs } {
+    let o = walk.Options.from_strs([root.clone()])
+    o.ignore.no_ignore_parent = closed
+    o.ignore.no_ignore_exclude = closed
+    let w = walk.Walk.new(move o)
     let jobs: Vec<Job> = []
     while w.next() is .Some(e) {
         if !(e.kind is .File) { continue }
@@ -189,16 +198,20 @@ priv fn find_jobs(root: str, mut paths: Vec<str>) -> Vec<Job> needs { std.sys.Fs
     jobs
 }
 
-priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env } fails { std.sys.IoError } {
-    let _ = std.sys.Fs.list(c.path)?
+/// The files below a folder, and what was found in those that are source code, by path.
+priv struct Project { paths: Vec<str>, files: Vec<Source> }
+
+/// Reads a folder with `jobs` workers, 0 for one per CPU. `full` is for `--tests`. With `closed`, nothing
+/// outside the folder is read, not even ignore rules.
+priv fn read_project(root: str, jobs: u64, full: bool, closed: bool) -> Project needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc } {
     let paths: Vec<str> = []
-    let jobs = find_jobs(c.path, mut paths)
-    let n = std.num.clamp(if c.jobs > 0 { c.jobs } else { std.os.cpu_count() }, 1, 32)
+    let found = if closed { provide { std.sys.Fs.NoLinks } { find_jobs(root, true, mut paths) } } else { find_jobs(root, false, mut paths) }
+    let n = std.num.clamp(if jobs > 0 { jobs } else { std.os.cpu_count() }, 1, 32)
     let parts: Vec<Vec<Source>> = std.tasks.run_workers(n) { w =>
         let mine: Vec<Source> = []
         let i = w
-        while i < jobs.len() {
-            if load(jobs[i].path, jobs[i].rel, jobs[i].lang) is .Some(f) { mine.push(move f) }
+        while i < found.len() {
+            if load(found[i].path, found[i].rel, found[i].lang, full) is .Some(f) { mine.push(move f) }
             i += n
         }
         mine
@@ -206,36 +219,110 @@ priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks, st
     let files: Vec<Source> = []
     for p in move parts { files.append_move(move p) }
     files.sort_by { a, b => std.Ord.cmp(a.path, b.path) }
+    Project { paths, files }
+}
+
+/// Reports why the program can't go on, and returns the exit code.
+priv fn complain(json: bool, code: str, message: str, exit: u8) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(if json { error_json(code, message, exit) } else { "angiogram: $message" })
+    exit
+}
+
+/// Reports a wrong command line the way `cli` does.
+priv fn misuse(json: bool, what: str) -> u8 needs { std.sys.Stdio } {
+    if json { return complain(true, "usage", what, 2) }
+    std.sys.Stdio.eprintln("error: $what\n\nUsage: angiogram [OPTIONS] [PATH] [FILE]...\n\nFor more information, try '--help'.")
+    2
+}
+
+/// Changed files as given, or one a line on standard input.
+priv fn changes(given: Vec<str>) -> Vec<str> needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if given.len() > 0 { return given.clone() }
+    let all = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    std.text.from_utf8_lossy(all.view_of()).split("\n")
+}
+
+priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env } fails { std.sys.IoError } {
+    if !c.tests && c.changed.len() > 0 { return misuse(c.json, "unexpected argument '${c.changed[0]}' found") }
+    if c.tests && c.tags { return misuse(c.json, "--tests and --tags can't be used together") }
+    if c.focus != "" && (c.tests || c.tags) { return misuse(c.json, "--focus only changes the outline, not --tests or --tags") }
+    let _ = std.sys.Fs.list(c.path) catch {
+        e => {
+            if c.tests { return complain(c.json, "unreadable", "cannot read the folder '${c.path}'. With --tests the folder comes first: angiogram . --tests FILE", 1) }
+            fail e
+        }
+    }
+    let p = read_project(c.path, c.jobs, c.tests, false)
+    if c.tests {
+        let r = affected(p.files, link(p.files), changes(c.changed)?, c.path, std.sys.cwd()?)
+        if c.json {
+            std.sys.Stdio.write_out(tests_json(r, 0, "").view_of())?
+            if r.code() != 0 { return complain(true, "cannot_tell", "the list may miss a test; run all tests to be sure", r.code()) }
+            return 0
+        }
+        std.sys.Stdio.write_out(r.list())?
+        std.sys.Stdio.write_err_bytes(r.warning())?
+        return r.code()
+    }
+    if c.json {
+        let doc = if c.tags {
+            tags_json(p.files)
+        } else {
+            let g = link(p.files)
+            aim(c.path, p.files, mut g, c.focus, c.jobs)
+            outline_json(p.files, p.paths, g, "", c.tokens, "")
+        }
+        std.sys.Stdio.write_out(doc.view_of())?
+        return 0
+    }
     if c.tags {
         let out = std.bytes.Bytes.new()
-        for f in files { for d in f.defs { out.push_str("${f.path}:${d.line}:${d.name}\n") } }
+        for f in p.files { for d in f.defs { out.push_str("${f.path}:${d.line}:${d.name}\n") } }
         std.sys.Stdio.write_out(out.view_of())?
         return 0
     }
     let known = false
-    for f in files { if f.defs.len() > 0 { known = true } }
+    for f in p.files { if f.defs.len() > 0 { known = true } }
     if !known {
+        let paths = p.paths.clone()
         paths.sort()
         std.sys.Stdio.write_out(listing(paths, c.tokens))?
         return 0
     }
     let color = c.color.is_enabled(1)
-    let g = link(files)
-    let want = task_words(c.focus)
-    let near: Vec<f64> = if want.len() > 0 { closeness(files, g, look(c.path, files, want, n), want.len()) } else { [] }
-    let map = if want.len() > 0 { render_near(files, g, c.tokens, color, want, near) } else { render(files, g, c.tokens, color) }
-    std.sys.Stdio.write_out(map)?
+    let g = link(p.files)
+    aim(c.path, p.files, mut g, c.focus, c.jobs)
+    std.sys.Stdio.write_out(render(p.files, g, c.tokens, color))?
     0
 }
 
-pub fn main() -> u8 needs { std.sys.Env } {
-    provide { std.sys.SystemFs, std.sys.SystemStdio, std.os.Libc, std.tasks.PoolTasks } {
-        try {
-            let c = cli.parse_versioned<Cli>("angiogram", "0.2.0", std.os.args())?
-            run(c)?
-        } catch {
-            std.sys.IoError { .. } => { std.sys.Stdio.eprintln("angiogram: cannot read that folder"); 1 },
-            u => cli.report(u),
+/// Whether the arguments ask for JSON, also when they can't be parsed.
+priv fn asks_json(args: Vec<str>) -> bool {
+    for a in args {
+        if a == "--" { return false }
+        if a == "--json" { return true }
+    }
+    false
+}
+
+/// The whole program, from its arguments to its exit code.
+priv fn start(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Process, Alarm } {
+    if args.len() > 0 && args[0] == "mcp" { return start_server(args.slice(1, args.len())) }
+    let json = asks_json(args)
+    try {
+        let c = cli.parse_versioned<Cli>("angiogram", VERSION, args)?
+        run(c)?
+    } catch {
+        std.sys.IoError { .. } => complain(json, "unreadable", "cannot read that folder", 1),
+        u => {
+            if !json || u.code == 0 { return cli.report(u) }
+            // The rest of the message is the usage line and a hint, for people.
+            let first = u.message.split("\n\n")[0].trim()
+            complain(true, "usage", if first.starts_with("error: ") { first.replace("error: ", "") } else { first }, u.code)
         }
     }
+}
+
+pub fn main() -> u8 needs { std.sys.Env } {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.sys.SystemStdio, std.sys.SystemProcess, std.os.Libc, std.tasks.PoolTasks, Alarm } { start(std.os.args()) }
 }
