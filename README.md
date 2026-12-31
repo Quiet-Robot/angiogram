@@ -142,6 +142,31 @@ Its tools are `outline` (`path`, `tokens`), `find` (`name`: its definitions, the
 
 `python3 check/mcp_server.py ./angiogram` tests the server as a program, on Linux.
 
+## Cache
+
+A second run reads again only the files that changed. What the scan found in each file is kept in `$XDG_CACHE_HOME/angiogram`, else `~/.cache/angiogram`, or `~/Library/Caches/angiogram` on macOS. The ranking is made again each time, and the output is the same with and without the cache. `--no-cache` neither reads nor writes it.
+
+- A file counts as unchanged when its size, times, inode, device and permissions are the same, and its times are more than 2 seconds older than the last run that wrote the cache. Otherwise it is read, and its BLAKE3 hash decides whether it is scanned again.
+- Each project folder has one cache file, and another one for `--tests`. Only you can read them. They hold names and signatures from your code. A broken one, or one from another build of angiogram, is replaced without a message.
+- A cache file has at most 512 MiB, or it is not kept. Above 1 GiB in all, those written longest ago are removed. You can delete the folder at any time.
+- There is no cache when its folder would be inside the project, or when others can open it. The MCP server doesn't use one.
+
+Median of five runs in milliseconds, on 4 cores with the files already in memory:
+
+| Repository | Commit | `--no-cache` | First run | Second run | One file changed | Cache |
+|---|---|---:|---:|---:|---:|---:|
+| Flask | `49943b5` | 7 | 8 | 3 | 5 | 0.2 MB |
+| Zod | `43ef188` | 39 | 38 | 8 | 14 | 1.0 MB |
+| Caddy | `c871fbe` | 47 | 43 | 10 | 16 | 1.2 MB |
+| VS Code | `2b340e8` | 1,152 | 1,291 | 416 | 509 | 55.4 MB |
+| Linux | `f69035c` | 6,892 | 8,124 | 2,010 | 2,520 | 226.9 MB |
+
+Times vary by 20% or more between measurements. The first run on a large project is slower, as it also writes the cache, and on Linux it took 1.4 GB of memory instead of 1.0 GB. Any change writes the whole cache file again.
+
+A disk that reports false times can hide a change, and so can a clock that was set back or a program that writes to a file through a memory mapping. Use `--no-cache` there. The cache is not tested on macOS or network disks.
+
+`python3 check/cache.py ./angiogram REPO...` compares the output with and without the cache after edits, deletions, renames and branch switches, on a copy of each repository. With `--time` it measures.
+
 ## Languages
 
 **Precise** means it finds at least 99% of the definitions a real parser finds. The output names the languages in a project that are only approximate.

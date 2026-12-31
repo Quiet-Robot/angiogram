@@ -13,6 +13,8 @@ priv struct Cli {
     tests: bool,
     @cli.Command(help: "Print JSON, and errors as JSON on standard error")
     json: bool,
+    @cli.Command(help: "Read every file again, and keep nothing for the next run")
+    no_cache: bool,
     @cli.Command(default: "auto", value_name: "WHEN", help: "auto, always or never; auto colours only a terminal")
     color: std.sys.ColorMode,
     @cli.Command(positional: true, default: ".", value_name: "PATH", help: "Folder to map")
@@ -154,13 +156,17 @@ priv fn is_binary(s: [u8]) -> bool {
     false
 }
 
-priv fn load(path: str, rel: str, lang: Lang, full: bool) -> Option<Source> needs { std.sys.Fs } {
-    let src = std.sys.Fs.read_regular_bounded_nofollow(path, MAX_FILE) ?? return .None
-    if is_binary(src.view_of()) { return .None }
-    .Some(scan_file(rel, src.view_of(), lang, full))
+priv struct Job { path: str, rel: str, lang: Lang }
+
+/// What is in `src`, the content of a file. None when it is binary.
+priv fn scan_text(job: Job, src: [u8], full: bool) -> Option<Source> {
+    if is_binary(src) { .None } else { .Some(scan_file(job.rel, src, job.lang, full)) }
 }
 
-priv struct Job { path: str, rel: str, lang: Lang }
+priv fn load(job: Job, full: bool) -> Option<Source> needs { std.sys.Fs } {
+    let src = std.sys.Fs.read_regular_bounded_nofollow(job.path, MAX_FILE) ?? return .None
+    scan_text(job, src.view_of(), full)
+}
 
 /// Never opens an ignore file that is a link, as it can lead out of the folder.
 priv layer std.sys.Fs.NoLinks: std.sys.Fs needs { std.sys.Fs } {
@@ -190,22 +196,25 @@ priv fn find_jobs(root: str, closed: bool, mut paths: Vec<str>) -> Vec<Job> need
 priv struct Project { paths: Vec<str>, files: Vec<Source> }
 
 /// Reads a folder with `jobs` workers, 0 for one per CPU. `full` is for `--tests`. With `closed`, nothing
-/// outside the folder is read, not even ignore rules.
-priv fn read_project(root: str, jobs: u64, full: bool, closed: bool) -> Project needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc } {
+/// outside the folder is read, not even ignore rules. With `keep`, unchanged files come from the cache.
+priv fn read_project(root: str, jobs: u64, full: bool, closed: bool, keep: Option<Keep>) -> Project needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc } {
     let paths: Vec<str> = []
     let found = if closed { provide { std.sys.Fs.NoLinks } { find_jobs(root, true, mut paths) } } else { find_jobs(root, false, mut paths) }
     let n = std.num.clamp(if jobs > 0 { jobs } else { std.os.cpu_count() }, 1, 32)
-    let parts: Vec<Vec<Source>> = std.tasks.run_workers(n) { w =>
-        let mine: Vec<Source> = []
-        let i = w
-        while i < found.len() {
-            if load(found[i].path, found[i].rel, found[i].lang, full) is .Some(f) { mine.push(move f) }
-            i += n
+    let files = if keep is .Some(k) { read_kept(found, n, root, full, k) } else {
+        let parts: Vec<Vec<Source>> = std.tasks.run_workers(n) { w =>
+            let mine: Vec<Source> = []
+            let i = w
+            while i < found.len() {
+                if load(found[i], full) is .Some(f) { mine.push(move f) }
+                i += n
+            }
+            mine
         }
-        mine
+        let all: Vec<Source> = []
+        for p in move parts { all.append_move(move p) }
+        all
     }
-    let files: Vec<Source> = []
-    for p in move parts { files.append_move(move p) }
     files.sort_by { a, b => std.Ord.cmp(a.path, b.path) }
     Project { paths, files }
 }
@@ -230,7 +239,7 @@ priv fn changes(given: Vec<str>) -> Vec<str> needs { std.sys.Stdio } fails { std
     std.text.from_utf8_lossy(all.view_of()).split("\n")
 }
 
-priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env } fails { std.sys.IoError } {
+priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Clock } fails { std.sys.IoError } {
     if !c.tests && c.changed.len() > 0 { return misuse(c.json, "unexpected argument '${c.changed[0]}' found") }
     if c.tests && c.tags { return misuse(c.json, "--tests and --tags can't be used together") }
     let _ = std.sys.Fs.list(c.path) catch {
@@ -239,7 +248,7 @@ priv fn run(c: Cli) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.
             fail e
         }
     }
-    let p = read_project(c.path, c.jobs, c.tests, false)
+    let p = read_project(c.path, c.jobs, c.tests, false, if c.no_cache { .None } else { keep_for(c.path) })
     if c.tests {
         let r = affected(p.files, link(p.files), changes(c.changed)?, c.path, std.sys.cwd()?)
         if c.json {
@@ -285,7 +294,7 @@ priv fn asks_json(args: Vec<str>) -> bool {
 }
 
 /// The whole program, from its arguments to its exit code.
-priv fn start(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Process, Alarm } {
+priv fn start(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Process, Alarm } {
     if args.len() > 0 && args[0] == "mcp" { return start_server(args.slice(1, args.len())) }
     let json = asks_json(args)
     try {
@@ -302,6 +311,6 @@ priv fn start(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.S
     }
 }
 
-pub fn main() -> u8 needs { std.sys.Env } {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Clock } {
     provide { std.sys.SystemFs, std.sys.FsSys, std.sys.SystemStdio, std.sys.SystemProcess, std.os.Libc, std.tasks.PoolTasks, Alarm } { start(std.os.args()) }
 }

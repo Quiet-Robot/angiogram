@@ -347,10 +347,10 @@ priv fn called(tool: str, root: str, args: Vec<str>) -> Reply needs { std.sys.Fs
             if !std.sys.Fs.exists(std.path.join(root, real))? { return refusal("There is no such file or folder in the project.") }
             within = real
         }
-        let p = read_project(root, 0, false, true)
+        let p = read_project(root, 0, false, true, .None)
         outline_json(p.files, p.paths, link(p.files), within, std.num.parse_u64(args[0]) ?? DEFAULT_TOKENS, NOTICE)
     } else if tool == "find" {
-        let p = read_project(root, 0, true, true)
+        let p = read_project(root, 0, true, true, .None)
         find_json(p.files, link(p.files), args[0], DEFAULT_TOKENS, NOTICE)
     } else {
         let changed: Vec<str> = []
@@ -358,7 +358,7 @@ priv fn called(tool: str, root: str, args: Vec<str>) -> Reply needs { std.sys.Fs
             let .Some((rel, _)) = inside(root, args[i]) else { return refusal("Number ${i + 1} of files $out") }
             changed.push(if rel == "" { "." } else { rel })
         }
-        let p = read_project(root, 0, true, true)
+        let p = read_project(root, 0, true, true, .None)
         tests_json(affected_paths(p.files, link(p.files), changed, root, root), DEFAULT_TOKENS, NOTICE)
     }
     Reply { text: doc.to_str() ?? "", failed: false }
