@@ -193,7 +193,8 @@ test "American spelling in every file" {
             }
         }
         for path in paths {
-            let text = std.sys.Fs.read_text(path)?.lower()
+            // MCP's own name for this message, which can't be spelled another way.
+            let text = std.sys.Fs.read_text(path)?.lower().replace("notifications/cancel\u{6c}ed", "")
             for word in british {
                 if text.contains(word) { dbg("$path: $word") }
                 assert !text.contains(word)
