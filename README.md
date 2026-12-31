@@ -18,6 +18,8 @@ curl -fsSL https://raw.githubusercontent.com/Quiet-Robot/angiogram/main/install.
 
 This puts the latest release in `~/.local/bin`, after checking its checksum. There are binaries for Linux (x86-64 and arm64, glibc 2.34 or newer, such as Ubuntu 22.04) and macOS on Apple Silicon. You can also download them from [Releases](https://github.com/Quiet-Robot/angiogram/releases).
 
+On a Mac, prefer the command above. The macOS binary isn't signed with an Apple developer certificate, and a browser marks what it downloads, so macOS may refuse to open a copy from the Releases page. We haven't tested that way. If you trust the file, and its checksum matches the one in the release, `xattr -d com.apple.quarantine` followed by the path of the `angiogram` file removes the mark. Or build it yourself, as below.
+
 ### Build from source
 
 Needs Clang 16 or newer.
