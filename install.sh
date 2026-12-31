@@ -31,6 +31,8 @@ main() {
     *":$bin:"*) ;;
     *) echo "Add $bin to your PATH to run it as angiogram." ;;
   esac
+  # Releases up to 0.2.0 have no intro screen and refuse the option.
+  if [ -t 1 ]; then "$bin/angiogram" --intro 2> /dev/null || true; fi
 }
 
 main

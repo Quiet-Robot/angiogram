@@ -51,6 +51,8 @@ caddy.go (used by 204)
   104: func Run(cfg *Config) error
 ```
 
+`angiogram` on its own in a terminal shows an intro screen; `--intro` shows it anywhere. To a pipe or an agent, `angiogram` on its own still prints the map of the current folder.
+
 Colours show only in a terminal. Output sent to a file, a pipe or an agent is plain text. `--color always` or `never` and `NO_COLOR` override that.
 
 ## Give it to your agent
