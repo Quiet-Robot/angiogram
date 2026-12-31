@@ -12,7 +12,15 @@ This is an independent project. It is not made, endorsed by or affiliated with A
 
 ## Install
 
-Needs Clang 16 or newer, and Linux (x86-64 or arm64) or macOS 15 on Apple Silicon. Only Linux x86-64 has been tested.
+```sh
+curl -fsSL https://raw.githubusercontent.com/Quiet-Robot/angiogram/main/install.sh | sh
+```
+
+This puts the latest release in `~/.local/bin`, after checking its checksum. There are binaries for Linux (x86-64 and arm64, glibc 2.34 or newer, such as Ubuntu 22.04) and macOS on Apple Silicon. You can also download them from [Releases](https://github.com/Quiet-Robot/angiogram/releases).
+
+### Build from source
+
+Needs Clang 16 or newer.
 
 ```sh
 curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26
@@ -28,9 +36,9 @@ The build downloads two packages from Blood's own repository, `walk` and the `gi
 ## Use
 
 ```sh
-./angiogram path/to/project             # about 4,000 tokens
-./angiogram path/to/project -t 1000     # smaller
-./angiogram path/to/project --tags      # every definition as path:line:name
+angiogram path/to/project             # about 4,000 tokens
+angiogram path/to/project -t 1000     # smaller
+angiogram path/to/project --tags      # every definition as path:line:name
 ```
 
 ```
@@ -44,6 +52,27 @@ caddy.go (used by 204)
 ```
 
 Colours show only in a terminal. Output sent to a file, a pipe or an agent is plain text. `--color always` or `never` and `NO_COLOR` override that.
+
+## Give it to your agent
+
+Any agent that can run commands can use it. Add this to the project's `AGENTS.md` or `CLAUDE.md`:
+
+```markdown
+Before exploring this codebase, run `angiogram . -t 2000` to see which files matter most.
+To find where something is defined, search the output of `angiogram . --tags`.
+```
+
+In Claude Code, a hook can instead put the map into context when a session starts. Add this to `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "angiogram \"$CLAUDE_PROJECT_DIR\" -t 2000" }] }
+    ]
+  }
+}
+```
 
 ## Languages
 
@@ -63,7 +92,7 @@ Scripts inside Vue and Svelte files are read as TypeScript. A project with no de
 - Follows `.gitignore` and skips hidden folders, binary files and files over 1 MB.
 - A small tokenizer finds definitions. It is not a full parser.
 - File A uses file B when A mentions a name B defines and also imports that name, B's module or B's folder. Languages that see their own folder without importing it, such as Go and Java, link there too.
-- Files are ranked with PageRank over those links.
+- Files are ranked with PageRank over those links. Tests and vendored code (`third_party`, `vendor`, `upstream`) are listed after everything else.
 
 ## Accuracy
 
@@ -101,7 +130,7 @@ On 4 cores: Django 0.1 s, VS Code (16,181 files) 1.3 s, the Linux kernel (78,282
 
 - Whether the map helps an agent finish a task or saves tokens.
 - Whether the ranking puts the right files first. It has only been looked over.
-- macOS, Linux arm64 and Windows.
+- Windows. Linux (x86-64 and arm64) and macOS on Apple Silicon are built and tested on every change, and find the same definitions in this repository.
 
 ## Known limits
 

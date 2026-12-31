@@ -1,0 +1,92 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: linux-x86_64 }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64 }
+          - { runner: macos-15, target: macos-arm64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Blood
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - run: blood check
+      - run: blood lint
+      - run: blood test --all-reaching
+      - run: blood build -o angiogram
+      # The same definitions must come out on every platform.
+      - name: List this repository's definitions
+        run: ./angiogram . --tags > tags-${{ matrix.target }}.txt
+      - name: Package
+        run: |
+          tar -czf angiogram-${{ matrix.target }}.tar.gz angiogram LICENSE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            angiogram-${{ matrix.target }}.tar.gz
+            tags-${{ matrix.target }}.txt
+
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+      - name: Every platform finds the same definitions
+        run: |
+          cmp tags-linux-x86_64.txt tags-linux-arm64.txt
+          cmp tags-linux-x86_64.txt tags-macos-arm64.txt
+      - name: The installer installs this build
+        run: |
+          sha256sum angiogram-*.tar.gz > SHA256SUMS
+          gh_raw="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/install.sh"
+          curl -fsSL -H "Authorization: Bearer $TOKEN" -o install.sh "$gh_raw"
+          ANGIOGRAM_URL="file://$PWD" ANGIOGRAM_BIN="$PWD/bin" sh install.sh
+          bin/angiogram --version
+        env:
+          TOKEN: ${{ github.token }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: compare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+      - name: Publish the release
+        run: |
+          sha256sum angiogram-*.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" angiogram-*.tar.gz SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

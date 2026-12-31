@@ -91,7 +91,9 @@ priv fn caveat(files: Vec<Source>) -> str {
 pub fn render(files: Vec<Source>, g: Graph, tokens: u64, color: bool) -> str {
     let order: Vec<Pick> = []
     for i in 0..files.len() {
-        if files[i].defs.len() > 0 { order.push(Pick { at: i, score: g.rank[i] }) }
+        // Every rank is below 1, so this puts the project's own files above tests and vendored code.
+        let own = if is_aside(files[i].path) { 0.0 } else { 1.0 }
+        if files[i].defs.len() > 0 { order.push(Pick { at: i, score: own + g.rank[i] }) }
     }
     order.sort_by(by_score)
     let out = std.bytes.Bytes.new()
