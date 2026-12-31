@@ -1,0 +1,44 @@
+# Builds, tests and packs the ready-to-use downloads. They stay with the run as artifacts: this
+# makes no release and no tag, and publishes nothing. A Mac or Windows build is made on such a computer, see check/pack.py.
+name: Downloads
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    # A pull request from a fork could run any code on our own runner, so those are left out.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [linux-x86_64, linux-arm64]
+    name: ${{ matrix.system }}
+    runs-on: quietrobot
+    timeout-minutes: 60
+    env:
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Clang and lld
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends clang lld libc6-dev
+      - name: Get Blood and what the tests need
+        run: |
+          rm -rf "$RUNNER_TEMP/tools" dist
+          sh check/linux_tools.sh "$SYSTEM" "$RUNNER_TEMP/tools"
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Build, test and pack
+        run: python3 check/pack.py dist --system "$SYSTEM" --tools "$RUNNER_TEMP/tools"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: angiogram-${{ matrix.system }}
+          path: dist/
+          if-no-files-found: error
