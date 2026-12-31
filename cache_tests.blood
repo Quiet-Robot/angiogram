@@ -1,0 +1,421 @@
+namespace angiogram
+
+/// A time that every file written by now is older than, as the clock of a run.
+priv fn later() -> i64 needs { std.sys.Clock } { std.sys.Clock.wall().ns + 60_000_000_000 }
+
+priv fn keep_in(folder: str, now: i64) -> Keep { Keep { folder: folder.clone(), program: "a program", now, file_limit: 1_000_000, folder_limit: 10_000_000 } }
+
+/// Everything a run knows about a folder, as bytes to compare.
+priv fn known(root: str, full: bool, keep: Option<Keep>) -> Vec<u8> needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc } {
+    let p = read_project(root, 2, full, false, keep)
+    let out = std.bytes.Bytes.new()
+    for f in p.files {
+        out.push_str("${f.path}\n")
+        encode(f, mut out)
+    }
+    let g = link(p.files)
+    out.push_bytes(outline_json(p.files, p.paths, g, "", 0, "").view_of())
+    out.push_bytes(tags_json(p.files).view_of())
+    out.into_vec()
+}
+
+/// Whether a run with the cache finds the same as one without.
+priv fn agrees(root: str, keep: Keep) -> bool needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc } {
+    let plain = known(root, false, .None)
+    known(root, false, .Some(keep.clone())) == plain
+}
+
+/// Can't open source files, so what a run finds in them comes from the cache.
+priv layer std.sys.Fs.Blind: std.sys.Fs needs { std.sys.Fs } {
+    fn open(path: str, how: std.sys.OpenHow) -> std.os.Fd fails { std.sys.IoError } {
+        if path.ends_with(".py") { fail std.sys.IoError { path: path.clone(), kind: .Denied } }
+        std.sys.Fs.open(path, how)?
+    }
+    ..
+}
+
+priv fn blind(root: str, keep: Keep) -> Vec<u8> needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc } {
+    provide { std.sys.Fs.Blind } { known(root, false, .Some(keep.clone())) }
+}
+
+/// The names in the folder of the cache.
+priv fn kept_files(folder: str) -> Vec<str> needs { std.sys.Fs } {
+    let names: Vec<str> = []
+    for e in std.sys.Fs.list(folder) ?? [] { names.push(e.name.clone()) }
+    names.sort()
+    names
+}
+
+priv fn mode_of(path: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.lstat(path)?.mode.to_u64() % 512 }
+
+priv fn set_mode(path: str, mode: u32) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, .Read)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.set_file_mode(fd, mode)?
+}
+
+/// Writes over a file in place, so that it stays the same one on the disk.
+priv fn write_over(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, .WriteOnly)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, text)?
+}
+
+/// Waits until the disk gives a new time to a file that is written.
+priv fn tick(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.write_text(path, "")?
+    let first = std.sys.Fs.lstat(path)?.changed.ns
+    while std.sys.Fs.lstat(path)?.changed.ns == first { std.sys.write_text(path, "")? }
+}
+
+/// Runs the program with a cache folder, and a home folder or none.
+priv fn with_cache(xdg: str, home: str, args: Vec<str>) -> (str, str, u8) needs { std.sys.Fs, std.sys.FsSys, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Process, std.sys.Clock, Alarm } {
+    let patch = std.sys.EnvPatch.new().unset_all(["HOME", "XDG_CACHE_HOME"])
+    if xdg != "" { patch = (move patch).set("XDG_CACHE_HOME", xdg) ?? std.sys.EnvPatch.new() }
+    if home != "" { patch = (move patch).set("HOME", home) ?? std.sys.EnvPatch.new() }
+    provide { std.sys.Env.Overlay(move patch), std.sys.Stdio.Capture } {
+        let code = start(args)
+        (std.sys.Stdio.Capture.stdout_text() ?? "?", std.sys.Stdio.Capture.stderr_text() ?? "?", code)
+    }
+}
+
+priv fn samples() -> Vec<Source> {
+    let all: Vec<(str, Lang, str)> = [
+        ("a/b.py", .Python, "from . import x\nfrom a.b import c as d\nLIMIT = 5\nclass Böx(Base):\n    def get(self, s='é.b'): return s\n"),
+        ("a/c.ts", .Script, "import { type A, b } from \"../x\"\nexport class Q { run() { return b.c } }\nrequire('lib/tools')\n"),
+        ("v.vue", .Script, "<template><p @click=\"alpha\"/></template>\n<script>\nfunction alpha() {}\n</script>\n"),
+        ("g/m.go", .Go, "package other\n\nimport a \"b/c\"\n\nvar V = 1\n\nfunc (t *T) Go() { a.Run() }\n"),
+        ("r.rs", .Rust, "impl Add for P { fn add(self) {} }\n#[cfg(test)]\nmod tests { #[test] fn t() {} }\n"),
+        ("m.c", .C, "#define RUN() alpha()\nint alpha(void) { return 1; }\n"),
+        ("empty.lua", .Lua, ""),
+    ]
+    let out: Vec<Source> = []
+    for (path, lang, src) in all {
+        out.push(scan_file(path, src, lang, true))
+        out.push(scan_file(path, src, lang, false))
+    }
+    out
+}
+
+test "cache: a file comes back with every field" {
+    for f in samples() {
+        let out = std.bytes.Bytes.new()
+        encode(f, mut out)
+        let .Some(b) = decode(out.view_of(), f.path, f.lang) else { assert false; return }
+        assert b.path == f.path && spec(b.lang).title == spec(f.lang).title
+        assert b.defs.len() == f.defs.len()
+        for i in 0..f.defs.len() {
+            let x = f.defs[i]
+            let y = b.defs[i]
+            assert x.name == y.name && x.key == y.key && x.line == y.line && x.depth == y.depth
+            assert x.hidden == y.hidden && x.top == y.top && x.sig == y.sig
+        }
+        assert b.refs == f.refs && b.imports == f.imports && b.extends == f.extends && b.values == f.values
+        assert b.stem == f.stem && b.folder == f.folder && b.place == f.place && b.tested == f.tested && b.package == f.package
+        assert b.asks.len() == f.asks.len()
+        for i in 0..f.asks.len() { assert b.asks[i].target == f.asks[i].target && b.asks[i].near == f.asks[i].near && b.asks[i].names == f.asks[i].names }
+        let w = f.words
+        let v = b.words
+        assert v.said == w.said && v.dotted == w.dotted && v.known == w.known && v.own == w.own && v.top == w.top
+        assert v.loose == w.loose && v.nameless == w.nameless && v.again == w.again && v.quoted == w.quoted && v.spelled == w.spelled
+    }
+}
+
+test "cache: a cut or changed body never traps, and a cut one is refused" {
+    for f in samples() {
+        let out = std.bytes.Bytes.new()
+        encode(f, mut out)
+        for n in 0..out.len() { assert decode(out.view_range(0, n), f.path, f.lang).is_none() }
+        for i in 0..out.len() {
+            let was = out.byte(i)
+            for v in [0u8, 1, 127, 255] {
+                out.set(i, v)
+                let _ = decode(out.view_of(), f.path, f.lang)
+            }
+            out.set(i, was)
+        }
+        out.push_byte(0)
+        assert decode(out.view_of(), f.path, f.lang).is_none()
+    }
+}
+
+test "cache: a second run doesn't open files that have settled" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let dir = std.r#test.TempDir.with_prefix("angiogram")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let root = dir.join("p")?
+        let folder = dir.join("c/angiogram")?
+        std.sys.Fs.make_dir_all("$root/sub")?
+        std.sys.write_text("$root/a.py", "def alpha(): pass\n")?
+        std.sys.write_text("$root/sub/b.py", "from a import alpha\nalpha()\n")?
+        std.sys.write_text("$root/raw.py", "\0binary")?
+        let plain = known(root, false, .None)
+        // The clock of the run is as old as the files: each is read again.
+        let young = keep_in(folder, std.sys.Clock.wall().ns)
+        assert known(root, false, .Some(young.clone())) == plain
+        assert blind(root, young) != plain
+        assert agrees(root, young)
+        // Its content was the same, so the next clock settles it.
+        let old = keep_in(folder, later())
+        assert agrees(root, old)
+        assert blind(root, old) == plain
+        assert mode_of(folder)? == 448 && kept_files(folder).len() == 1
+        assert mode_of("$folder/${kept_files(folder)[0]}")? == 384
+        // Nothing is written when nothing changed.
+        let before = std.sys.Fs.lstat("$folder/${kept_files(folder)[0]}")?
+        assert agrees(root, old)
+        assert std.sys.Fs.lstat("$folder/${kept_files(folder)[0]}")?.inode == before.inode
+    }
+}
+
+test "cache: finds edits of the same size, at once, with the old time and through a rename" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let dir = std.r#test.TempDir.with_prefix("angiogram")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let root = dir.join("p")?
+        let folder = dir.join("c")?
+        std.sys.Fs.make_dir_all(root)?
+        let path = "$root/a.py"
+        std.sys.write_text(path, "def name00(): pass\n")?
+        for i in 0..50 {
+            write_over(path, "def name${i + 10}(): pass\n")?
+            assert agrees(root, keep_in(folder, std.sys.Clock.wall().ns))
+        }
+        // Once with a young clock, as in life, and once with one that trusts what looks the same. For that one the
+        // disk's clock has to move on between two writes.
+        for now in [std.sys.Clock.wall().ns, later()] {
+            std.sys.write_text(path, "def aa(): pass\n")?
+            assert agrees(root, keep_in(folder, now))
+            let first = std.sys.Fs.lstat(path)?
+            let was = first.modified
+            tick(dir.join("tick")?)?
+            write_over(path, "def bb(): pass\n")?
+            std.sys.Fs.set_times(path, .Omit, .At { value: was })?
+            let after = std.sys.Fs.lstat(path)?
+            assert after.modified.ns == was.ns && after.inode == first.inode && after.len == first.len
+            assert agrees(root, keep_in(folder, now))
+            tick(dir.join("tick")?)?
+            std.sys.write_text("$root/new.txt", "def cc(): pass\n")?
+            std.sys.Fs.set_times("$root/new.txt", .Omit, .At { value: was })?
+            std.sys.Fs.rename("$root/new.txt", path)?
+            assert agrees(root, keep_in(folder, now))
+        }
+    }
+}
+
+test "cache: with the metadata of the old content, a young file is told apart by its hash" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let dir = std.r#test.TempDir.with_prefix("angiogram")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = dir.join("a.py")?
+        std.sys.write_text(path, "def bb(): pass\n")?
+        let job = Job { path: path.clone(), rel: "a.py", lang: .Python }
+        let now = std.sys.Clock.wall().ns
+        let body = std.bytes.Bytes.new()
+        encode(scan_file("a.py", "def aa(): pass\n", .Python, false), mut body)
+        // As after a second write within one tick of the disk's clock.
+        let e = Entry { stamp: stamp_of(std.sys.Fs.lstat(path)?), hash: std.hash.blake3("def aa(): pass\n"), at: 0, len: body.len(), sum: std.hash.wyhash(body.view_of(), 0) }
+        let entries: Map<str, Entry> = Map.new()
+        entries.insert("a.py", e)
+        let old = Kept { clock: now, bytes: move body, bodies: 0, entries }
+        let r = recall(job, false, old, now)
+        let .Some(f) = r.file else { assert false; return }
+        assert f.defs[0].name == "bb"
+        // With a clock that is surely newer than the file, the same metadata is enough.
+        old.clock = later()
+        let r = recall(job, false, old, now)
+        let .Some(f) = r.file else { assert false; return }
+        assert f.defs[0].name == "aa"
+    }
+}
+
+test "cache: added, deleted, renamed, ignored, binary, large, unreadable and linked files" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let dir = std.r#test.TempDir.with_prefix("angiogram")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let root = dir.join("p")?
+        let keep = keep_in(dir.join("c")?, later())
+        std.sys.Fs.make_dir_all("$root/.git")?
+        std.sys.write_text("$root/a.py", "def alpha(): pass\n")?
+        std.sys.write_text("$root/b.py", "from a import alpha\ndef beta(): alpha()\n")?
+        assert agrees(root, keep)
+        std.sys.write_text("$root/c.py", "def gamma(): pass\n")?
+        assert agrees(root, keep)
+        std.sys.Fs.rename("$root/c.py", "$root/d.py")?
+        assert agrees(root, keep)
+        std.sys.Fs.remove("$root/b.py")?
+        assert agrees(root, keep)
+        std.sys.write_text("$root/.gitignore", "d.py\n")?
+        assert agrees(root, keep)
+        std.sys.Fs.remove("$root/.gitignore")?
+        assert agrees(root, keep)
+        std.sys.write_text("$root/a.py", "\0")?
+        assert agrees(root, keep) && agrees(root, keep)
+        let long = "def alpha(): pass\n"
+        while long.len() <= MAX_FILE { long = "$long$long" }
+        std.sys.write_text("$root/a.py", long)?
+        assert agrees(root, keep) && agrees(root, keep)
+        std.sys.write_text("$root/a.py", "def alpha(): pass\n")?
+        assert agrees(root, keep)
+        set_mode("$root/a.py", 0)?
+        assert agrees(root, keep)
+        // The program must not follow a link out of the folder, also not for a file it knows.
+        std.sys.Fs.remove("$root/a.py")?
+        std.sys.write_text(dir.join("out.py")?, "def secret(): pass\n")?
+        std.sys.Fs.symlink(dir.join("out.py")?, "$root/a.py")?
+        assert agrees(root, keep)
+        assert !(std.text.from_utf8_lossy(known(root, false, .Some(keep.clone()))).contains("secret"))
+    }
+}
+
+test "cache: a broken, foreign or older one is replaced" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let dir = std.r#test.TempDir.with_prefix("angiogram")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let root = dir.join("p")?
+        let folder = dir.join("c")?
+        std.sys.Fs.make_dir_all(root)?
+        std.sys.write_text("$root/a.py", "def alpha(): pass\n")?
+        std.sys.write_text("$root/b.py", "from a import alpha\ndef beta(): alpha()\n")?
+        let plain = known(root, false, .None)
+        let keep = keep_in(folder, later())
+        assert agrees(root, keep)
+        let path = "$folder/${kept_files(folder)[0]}"
+        let good = std.sys.Fs.read(path)?
+        // Cut anywhere, or with any byte changed.
+        for i in 0..good.len() {
+            std.sys.Fs.write(path, good[0..i].to_vec())?
+            assert known(root, false, .Some(keep.clone())) == plain
+            assert std.sys.Fs.read(path)? == good
+            let bad = good.clone()
+            bad[i] = bad[i] ^ 1
+            std.sys.Fs.write(path, bad)?
+            assert known(root, false, .Some(keep.clone())) == plain
+            assert std.sys.Fs.read(path)? == good
+        }
+        // Another program's, or another folder's.
+        let other = keep.clone()
+        other.program = "another"
+        assert blind(root, other) != plain
+        assert agrees(root, keep)
+        std.sys.Fs.make_dir_all(dir.join("q")?)?
+        assert agrees(dir.join("q")?, keep)
+        assert kept_files(folder).len() == 1
+        std.sys.write_text(dir.join("q/a.py")?, "def other(): pass\n")?
+        assert agrees(dir.join("q")?, keep)
+        assert kept_files(folder).len() == 2
+        for name in kept_files(folder) { std.sys.Fs.write("$folder/$name", good)? }
+        assert agrees(dir.join("q")?, keep) && agrees(root, keep)
+    }
+}
+
+test "cache: one that others can read or that is a link is not used" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let dir = std.r#test.TempDir.with_prefix("angiogram")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let root = dir.join("p")?
+        let folder = dir.join("c")?
+        std.sys.Fs.make_dir_all(root)?
+        std.sys.write_text("$root/a.py", "def alpha(): pass\n")?
+        let plain = known(root, false, .None)
+        let keep = keep_in(folder, later())
+        assert agrees(root, keep)
+        let path = "$folder/${kept_files(folder)[0]}"
+        set_mode(path, 420)?
+        assert blind(root, keep) != plain
+        assert agrees(root, keep)
+        assert mode_of(path)? == 384
+        // A link in its place is replaced, and the file it leads to stays as it is.
+        let aside = dir.join("aside")?
+        std.sys.Fs.rename(path, aside)?
+        let content = std.sys.Fs.read(aside)?
+        std.sys.Fs.symlink(aside, path)?
+        assert blind(root, keep) != plain
+        std.sys.write_text("$root/b.py", "def beta(): pass\n")?
+        assert agrees(root, keep)
+        assert std.sys.Fs.read(aside)? == content
+        assert std.sys.Fs.lstat(path)?.kind is .File
+        // A folder that others can open, and one that is a link.
+        set_mode(folder, 493)?
+        let before = std.sys.Fs.read(path)?
+        std.sys.write_text("$root/b.py", "def gamma(): pass\n")?
+        assert agrees(root, keep)
+        assert std.sys.Fs.read(path)? == before
+        set_mode(folder, 448)?
+        std.sys.Fs.symlink(folder, dir.join("l")?)?
+        assert agrees(root, keep_in(dir.join("l")?, later()))
+        assert std.sys.Fs.read(path)? == before
+    }
+}
+
+test "cache: limits in size, and only its own files are removed" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live } {
+        let dir = std.r#test.TempDir.with_prefix("angiogram")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = dir.join("c")?
+        let keep = keep_in(folder, later())
+        for name in ["one", "two", "three"] {
+            std.sys.Fs.make_dir_all(dir.join(name)?)?
+            std.sys.write_text(dir.join("$name/a.py")?, "def alpha(): pass\n")?
+        }
+        let tight = keep.clone()
+        tight.file_limit = 100
+        assert agrees(dir.join("one")?, tight)
+        assert kept_files(folder).len() == 0
+        tight.file_limit = keep.file_limit
+        assert agrees(dir.join("one")?, tight)
+        let first = kept_files(folder)[0].clone()
+        let size = std.sys.Fs.lstat("$folder/$first")?.len
+        std.sys.Fs.set_times("$folder/$first", .Omit, .At { value: std.time.Timestamp { ns: 1000 } })?
+        for name in ["notes.txt", ".$first.blood-tmp-1-1", ".$first.blood-tmp-1-2", ".other.blood-tmp-1-1"] {
+            std.sys.write_text("$folder/$name", "x")?
+            if !name.ends_with("-2") { std.sys.Fs.set_times("$folder/$name", .Omit, .At { value: std.time.Timestamp { ns: 1000 } })? }
+        }
+        tight.folder_limit = size * 5 / 2
+        assert agrees(dir.join("two")?, tight)
+        assert kept_files(folder).contains(first)
+        assert agrees(dir.join("three")?, tight)
+        let left = kept_files(folder)
+        assert !left.contains(first) && left.len() == 5
+        assert left.contains("notes.txt") && left.contains(".other.blood-tmp-1-1")
+        assert left.contains(".$first.blood-tmp-1-2") && !left.contains(".$first.blood-tmp-1-1")
+        // --tests keeps more about a file, in a cache of its own.
+        tight.folder_limit = keep.folder_limit
+        let full = known(dir.join("three")?, true, .None)
+        assert known(dir.join("three")?, true, .Some(tight.clone())) == full
+        assert kept_files(folder).len() == 6
+        assert known(dir.join("three")?, true, .Some(tight.clone())) == full
+        assert agrees(dir.join("three")?, tight)
+    }
+}
+
+test "cache: where it is, and --no-cache" {
+    provide { std.sys.SystemFs, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, std.sys.SystemEnv, std.sys.Clock.Live, std.sys.SystemProcess, Alarm } {
+        let dir = std.r#test.TempDir.with_prefix("angiogram")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let root = dir.join("p")?
+        std.sys.Fs.make_dir_all(root)?
+        for i in 0..3 { std.sys.write_text("$root/a$i.py", "def alpha$i(): pass\n")? }
+        let names = kept_files(root)
+        let (plain, _, _) = with_cache("", "", [root.clone(), "--no-cache"])
+        let xdg = dir.join("x")?
+        assert with_cache(xdg, "", [root.clone(), "--no-cache"]).0 == plain
+        assert !std.sys.Fs.exists(xdg)?
+        for (at, home) in [("$root/x", ""), ("$root/x", root.clone()), ("", root.clone()), ("", ""), ("x", ""), ("", "x")] {
+            assert with_cache(at, home, [root.clone()]) == (plain.clone(), "", 0)
+            assert kept_files(root) == names
+        }
+        assert !std.sys.Fs.exists("x")?
+        assert with_cache(xdg, "", [root.clone()]) == (plain.clone(), "", 0)
+        assert kept_files("$xdg/angiogram").len() == 1
+        assert with_cache(xdg, "", [root.clone()]) == (plain.clone(), "", 0)
+        // A path that is not absolute doesn't count.
+        let home = dir.join("h")?
+        assert with_cache("x", home, [root.clone()]) == (plain.clone(), "", 0)
+        let below = if std.os.target() is .MacOs { "Library/Caches" } else { ".cache" }
+        assert kept_files("$home/$below/angiogram").len() == 1
+        // Nowhere to write.
+        std.sys.write_text(dir.join("file")?, "")?
+        assert with_cache(dir.join("file")?, "", [root.clone()]) == (plain.clone(), "", 0)
+    }
+}
