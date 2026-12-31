@@ -128,6 +128,7 @@ test "any input ends without a trap" (seed: u64, mut random: std.Tape) {
     }
 }
 
+@tag("files")
 test "American spelling in every file" {
     // Escaped, so that this file passes its own check.
     let british = ["colo\u{75}r", "gr\u{65}y", "licen\u{63}e", "behavio\u{75}r", "favo\u{75}r", "neighbo\u{75}r", "hono\u{75}r", "cent\u{72}e", "initiali\u{73}", "organi\u{73}", "recogni\u{73}", "normali\u{73}", "cancel\u{6c}ed", "label\u{6c}ed", "art\u{65}fact"]
