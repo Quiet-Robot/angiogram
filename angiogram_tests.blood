@@ -136,6 +136,7 @@ test "American spelling in every file" {
         for dir in [".", "check", "assets"] {
             for entry in std.sys.Fs.list(dir)? {
                 let name = entry.name.clone()
+                if name == "__pycache__" { continue } // Python makes it when check/ is used
                 if name.ends_with(".blood") || dir != "." { paths.push("$dir/$name") }
             }
         }
