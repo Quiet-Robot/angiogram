@@ -57,3 +57,134 @@ test "the JSON outline follows the task too" {
     let out = outline_json(files, [], g, "", 0, "").to_str() ?? ""
     assert out.find("\"path\":\"mail.py\"")? < out.find("\"path\":\"db.py\"")?
 }
+
+/// The graph of Python files, pointed at `task`.
+priv fn aimed(files: Vec<Source>, sources: Vec<str>, task: str) -> Graph {
+    let g = link(files)
+    let want = task_words(task)
+    let found: Vec<Hits> = []
+    for i in 0..files.len() { found.push(hits(files[i], std.bytes.of_str(sources[i]).view_of(), want)) }
+    if want.len() > 0 { g.near = closeness(files, g, found, want.len()) }
+    g.want = move want
+    g
+}
+
+struct Many { files: Vec<Source>, sources: Vec<str> }
+
+/// Forty files that each have a definition about a receipt.
+priv fn many() -> Many {
+    let files: Vec<Source> = []
+    let sources: Vec<str> = []
+    for i in 0..40u64 {
+        let src = "def receipt_${i}(order): pass\n"
+        files.push(file("shop/module_$i.py", src))
+        sources.push(src)
+    }
+    Many { files, sources }
+}
+
+/// Whether a map is its header and nothing else.
+priv fn bare(out: str) -> bool {
+    for l in out.lines() { if l != "" && !l.starts_with("# ") { return false } }
+    true
+}
+
+priv fn count(out: str, part: str) -> u64 { out.split(part).len() - 1 }
+
+const BY_PATH: str = "# More files, by path only:\n"
+
+test "a file without definitions is listed only when the task is about it" {
+    let db = "def connect(): pass\n"
+    let prices = "RECEIPT_CURRENCY = 'EUR'\n"
+    let other = "COLOR = 'red'\n"
+    let files: Vec<Source> = [file("db.py", db), file("prices.py", prices), file("colors.py", other)]
+    let srcs: Vec<str> = [db.clone(), prices.clone(), other.clone()]
+    let out = render(files, aimed(files, srcs, "wrong receipt currency"), 0, false)
+    assert out.contains("\nprices.py\n")
+    assert !out.contains("colors.py")
+    let plain = render(files, link(files), 0, false)
+    assert !plain.contains("prices.py") && !plain.contains("colors.py")
+}
+
+test "the files past the detailed ones are named by path, each once" {
+    let m = many()
+    let out = render(m.files, aimed(m.files, m.sources, "receipt"), 300, false)
+    assert count(out, BY_PATH) == 1
+    let parts = out.split(BY_PATH)
+    assert parts[0].contains(": def receipt_")
+    assert !parts[1].contains(": def receipt_")
+    for f in m.files {
+        let detailed = count(parts[0], "\n${f.path}\n")
+        let named = count("\n${parts[1]}", "\n${f.path}\n")
+        assert detailed + named <= 1
+    }
+    assert !render(m.files, link(m.files), 300, false).contains("by path only")
+}
+
+test "with a task the text stays within a very small limit, or is only its header" {
+    let m = many()
+    let g = aimed(m.files, m.sources, "receipt")
+    for t in [1u64, 2, 7, 20, 40, 60] {
+        let out = render(m.files, g, t, false)
+        assert out.starts_with("# ")
+        assert out.len() / 4 <= t || bare(out)
+    }
+}
+
+test "with a task every limit is kept, the header included" {
+    let m = many()
+    let g = aimed(m.files, m.sources, "receipt")
+    for t in 30u64..420 {
+        let out = render(m.files, g, t, false)
+        assert out.len() / 4 <= t || bare(out)
+    }
+}
+
+test "with a task and a huge limit or none, every file is shown in detail" {
+    let m = many()
+    let g = aimed(m.files, m.sources, "receipt")
+    for t in [0u64, 1_000_000_000, std.u64.MAX] {
+        let out = render(m.files, g, t, false)
+        assert out.starts_with("# 40 of 40 source files")
+        assert count(out, ": def receipt_") == 40
+        assert !out.contains("by path only")
+    }
+}
+
+test "the JSON outline counts the files named by path" {
+    let m = many()
+    let g = aimed(m.files, m.sources, "receipt")
+    let doc = text_of(outline_json(m.files, [], g, "", 300, ""))
+    assert one_line(doc) && doc.len() / 4 <= 300
+    let d = std.json.Doc.parse(doc) ?? std.json.Doc.new()
+    let items = column(doc, "items", "path").len()
+    let also = if d.root().get("also") is .Some(a) { a.len() } else { 0 }
+    assert items > 0 && also > 0
+    assert items + also + number(doc, "also_more") == number(doc, "total")
+    assert items + number(doc, "more") == number(doc, "total")
+    let plain = text_of(outline_json(m.files, [], link(m.files), "", 300, ""))
+    assert !plain.contains("\"also\"") && !plain.contains("\"also_more\"")
+}
+
+test "the JSON outline with a task keeps every limit, or has no files" {
+    let m = many()
+    let g = aimed(m.files, m.sources, "receipt")
+    for t in 1u64..420 {
+        let doc = text_of(outline_json(m.files, [], g, "", t, ""))
+        assert one_line(doc)
+        assert doc.len() / 4 <= t || doc.contains("\"items\":[],") && doc.contains("\"also\":[],")
+    }
+    for t in [0u64, std.u64.MAX] {
+        let doc = text_of(outline_json(m.files, [], g, "", t, ""))
+        assert number(doc, "more") == 0 && number(doc, "also_more") == 0
+        assert doc.contains("\"also\":[],")
+    }
+}
+
+test "a folder without definitions is a list of files, with a task too" {
+    let src = "RECEIPT = 1\n"
+    let files: Vec<Source> = [file("prices.py", src)]
+    let paths: Vec<str> = ["notes.md", "prices.py"]
+    let doc = text_of(outline_json(files, paths, aimed(files, [src.clone()], "receipt"), "", 0, ""))
+    assert doc.starts_with("{\"version\":1,\"kind\":\"files\",\"total\":2,")
+}

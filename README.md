@@ -52,7 +52,7 @@ caddy.go (used by 204)
   104: func Run(cfg *Config) error
 ```
 
-`--focus` takes the task in plain words and lists the files closest to it first. Each file shows fewer definitions, so that more files fit, and those that match the task come first. It works with `--json` too, but not with `--tags` or `--tests`.
+`--focus` takes the task in plain words and lists the files closest to it first. Each file shows fewer definitions, so that more files fit, and those that match the task come first. A file without definitions is listed too when the task's words are in it or its path. About a quarter of the tokens names the next files by path only, under `# More files, by path only:`. These are just next in the order, and some may not match the task at all. The whole output stays within `-t`, header included; only a limit smaller than the header itself gives the header alone. A folder without any definition is listed as without `--focus`. A task made only of common words such as "fix the" changes nothing. It works with `--json` too, but not with `--tags` or `--tests`.
 
 `angiogram` on its own in a terminal shows an intro screen; `--intro` shows it anywhere. To a pipe or an agent, `angiogram` on its own still prints the map of the current folder.
 
@@ -132,7 +132,7 @@ Each document is one line, in the order of the text. `version` changes when the 
 
 | `kind` | Each item | Other fields |
 |---|---|---|
-| `outline` | `path`, `used_by`, `uses`, `uses_more`, `definitions` (`line`, `depth`, `name`, `signature`), `definitions_more` | `source_files`, `approximate` (`language`, `files`) |
+| `outline` | `path`, `used_by`, `uses`, `uses_more`, `definitions` (`line`, `depth`, `name`, `signature`), `definitions_more` | `source_files`, `approximate` (`language`, `files`); with a task also `also` (the next files, paths only) and `also_more` (those left out of it) |
 | `files`, for a folder without definitions | `path` | |
 | `tags` | `path`, `line`, `name` | |
 | `tests` | `distance`, `path` | `complete` (false: run all tests), `no_changes`, `unsure` (`path`, `why`), `unsure_more`, `outside` |
@@ -197,7 +197,7 @@ Scripts inside Vue and Svelte files are read as TypeScript. A project with no de
 - A small tokenizer finds definitions. It is not a full parser.
 - File A uses file B when A mentions a name B defines and also imports that name, B's module or B's folder. Languages that see their own folder without importing it, such as Go and Java, link there too.
 - Files are ranked with PageRank over those links. Tests and vendored code (`third_party`, `vendor`, `upstream`) are listed after everything else.
-- `--focus` scores each file by the task's words (BM25) in its text, path and definitions. A file that uses or is used by a close one moves up too, and tests and vendored code count half. Files that don't match keep their usual order behind the rest. No model or network is involved.
+- `--focus` scores each file by the task's words (BM25) in its text, path and definitions. A file that uses or is used by a close one moves up too, and tests and vendored code count half. A file without definitions is ranked the same way. Files that don't match keep their usual order behind the rest. No model or network is involved.
 
 ## Accuracy
 
@@ -229,17 +229,45 @@ Python was compared with `ast`, TypeScript with the TypeScript 5 compiler and th
 
 ## How well `--focus` works
 
-For 60 recent commits in each project, the map was made from the code before the commit, at 2,000 tokens, with the commit's subject as the task. The table shows how often the map listed at least one of the files the commit edited. These five projects were not used to tune the ranking.
+For 60 changes in each project, the map was made from the code before the change, at 2,000 tokens, with the change's subject as the task. A change counts when the map lists at least one of the files it edited. There are two numbers, and they mean different things:
 
-| Repository | Without `--focus` | With it |
-|---|---:|---:|
-| Django | 0% | 95% |
-| Gin | 70% | 100% |
-| Requests | 83% | 87% |
-| Tokio | 7% | 95% |
-| Vue core | 10% | 93% |
+- **In detail**: an edited file is shown with at least one of its definitions.
+- **Or by path**: it is shown in detail, or only named by its path.
 
-A plain keyword count in the same short format reached 75% to 100% (86% on average, against 94% for `--focus`). A commit subject is written after the work, so it names things more exactly than a request often does. `check/focus.py` repeats the first two columns.
+"Word count" is a simpler method for comparison: the same map and size, with the files ordered by how often they say the task's words.
+
+| Changes | `--focus`, in detail | `--focus`, or by path | Word count, in detail | Word count, or by path | Without `--focus`, or by path |
+|---|---:|---:|---:|---:|---:|
+| 480 used to tune, 8 projects | 94.8% | 99.6% | 75.2% | 95.8% | 37.7% |
+| 720 fresh, 12 projects | **89.4%** | **98.5%** | 69.6% | 92.1% | 28.5% |
+
+The 99% holds only for the changes the ranking was tuned on. The fresh ones were run once, after the code was final:
+
+| Project | `--focus`, in detail | `--focus`, or by path | Word count, in detail | Word count, or by path | Without `--focus`, or by path |
+|---|---:|---:|---:|---:|---:|
+| Express | 100% | 100% | 100% | 100% | 100% |
+| FastAPI | 86.7% | 96.7% | 93.3% | 96.7% | 30.0% |
+| Laravel framework | 81.7% | 95.0% | 43.3% | 75.0% | 3.3% |
+| OkHttp | 78.3% | 96.7% | 58.3% | 85.0% | 0% |
+| Svelte | 90.0% | 98.3% | 56.7% | 91.7% | 6.7% |
+| Axum | 93.3% | 100% | 91.7% | 100% | 15.0% |
+| Cobra | 100% | 100% | 98.3% | 100% | 76.7% |
+| Click | 100% | 100% | 96.7% | 100% | 68.3% |
+| Prometheus | 95.0% | 100% | 46.7% | 93.3% | 1.7% |
+| Rails | 85.0% | 98.3% | 28.3% | 73.3% | 3.3% |
+| Vite | 78.3% | 96.7% | 66.7% | 91.7% | 11.7% |
+| pytest | 85.0% | 100% | 55.0% | 98.3% | 25.0% |
+
+- A change's subject is written after the work, so it names things more exactly than a request often does. **Real requests will likely do worse.**
+- A path is only a hint. Much of the gain in the second number comes from naming many files: the word count reaches 92% that way too.
+- On the tuning changes, the version before the path list reached 94.4% in detail and 94.8% by either. Naming paths raised the second number, not the first.
+
+To repeat the numbers, which downloads the projects into a folder outside this one:
+
+```sh
+python3 check/focus.py ./angiogram --cases check/focus_cases/tuning.json --clones ../focus-clones
+python3 check/focus.py ./angiogram --cases check/focus_cases/fresh.json --clones ../focus-clones
+```
 
 ## Speed
 

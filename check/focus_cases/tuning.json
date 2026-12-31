@@ -1,0 +1,4079 @@
+{
+ "flask": {
+  "url": "https://github.com/pallets/flask",
+  "changes": [
+   {
+    "sha": "7689f98403e2c0b0bc8d1031e60f8cff2620e86a",
+    "parent": "d73fa1cdcbd8b1465c151db8924ba58b1dd14e35",
+    "q": "drop support for Python 3.10",
+    "files": [
+     "src/flask/cli.py",
+     "src/flask/helpers.py",
+     "src/flask/sessions.py"
+    ]
+   },
+   {
+    "sha": "2a8a38b051fc248865730bf3511bf2e2ea325e81",
+    "parent": "d8eaaba824655046958d1a97f11780de460c3271",
+    "q": "support query in methodview",
+    "files": [
+     "src/flask/views.py"
+    ]
+   },
+   {
+    "sha": "89992954ec71b594b1b911f98977cdc8ad46a057",
+    "parent": "3596b1ab61cea85edb8970e83ff61daa073facf8",
+    "q": "add app.query route decorator",
+    "files": [
+     "src/flask/sansio/scaffold.py"
+    ]
+   },
+   {
+    "sha": "7203feabf723edae0286ae5dc64fec8ac4c91735",
+    "parent": "de8429ffda8cfb54db175529e2bae72a24e1fa7e",
+    "q": "Fix IPv6 server name parsing",
+    "files": [
+     "src/flask/app.py"
+    ]
+   },
+   {
+    "sha": "de8429ffda8cfb54db175529e2bae72a24e1fa7e",
+    "parent": "514fc6b3e8402e4c646d5284e97a4f0ab50a7c4b",
+    "q": "Fix IPv6 session transactions",
+    "files": [
+     "src/flask/testing.py"
+    ]
+   },
+   {
+    "sha": "36e4a824f340fdee7ed50937ba8e7f6bc7d17f81",
+    "parent": "954f5684e4841aad84a8eec7ace7b81a0d3f6831",
+    "q": "Any for  CertParamType type",
+    "files": [
+     "src/flask/cli.py"
+    ]
+   },
+   {
+    "sha": "06ea505ce2b2042af26e96d35ebf159af7c0869d",
+    "parent": "2ac89889f4cc330eabd50f295dcef02828522c69",
+    "q": "separate copy per call",
+    "files": [
+     "src/flask/ctx.py"
+    ]
+   },
+   {
+    "sha": "a29f88ce6f2f9843bd6fcbbfce1390a2071965d6",
+    "parent": "f00ad424ee3b050d382cc5b4aabb18afbb5e4ae7",
+    "q": "document that headers must be set before streaming",
+    "files": [
+     "src/flask/ctx.py",
+     "src/flask/helpers.py"
+    ]
+   },
+   {
+    "sha": "fbb6f0bc4c60a0bada0e03c3480d0ccf30a3c1df",
+    "parent": "7b0088693ece1bd3a9238a6fdf56ed8df7a4d43b",
+    "q": "all teardown callbacks are called despite errors",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/ctx.py",
+     "src/flask/helpers.py"
+    ]
+   },
+   {
+    "sha": "a411a2434b09d9cbaa4074232b2c247d591bb655",
+    "parent": "daca74d93a0edc458e618136de7d14803f06bc28",
+    "q": "add back opening session on context push",
+    "files": [
+     "src/flask/ctx.py"
+    ]
+   },
+   {
+    "sha": "c17f379390731543eea33a570a47bd4ef76a54fa",
+    "parent": "27be9338405382445a7cb01151e084559b98d602",
+    "q": "request context tracks session access",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/ctx.py",
+     "src/flask/sessions.py",
+     "src/flask/templating.py"
+    ]
+   },
+   {
+    "sha": "3709c4a9a87e6ce8c26dc4a951e1df52ac9ecad0",
+    "parent": "709f83f6a32da8cdaec196d7b785ab6827322008",
+    "q": "update ruff hook and noqa",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/sessions.py"
+    ]
+   },
+   {
+    "sha": "eca5fd1dfdc614c2df876cc32018a7d71f84ea82",
+    "parent": "eb58d862cc4a8f31a369b6e9ad1724e9e642f13f",
+    "q": "redirect defaults to 303",
+    "files": [
+     "src/flask/helpers.py",
+     "src/flask/sansio/app.py"
+    ]
+   },
+   {
+    "sha": "6a64969009bf1898bd302e6a9633f71942523f7f",
+    "parent": "adf363679da2d9a5ddc564bb2da563c7ca083916",
+    "q": "pass context through dispatch methods",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/ctx.py",
+     "src/flask/templating.py"
+    ]
+   },
+   {
+    "sha": "dbd4c2882593f6118103120aa96fa9acdf7deedb",
+    "parent": "85793d6c223dd845e8f218403a5ced83041d37e1",
+    "q": "Changed the static annotated type of select_jinja_autoescape method in src/flask/sansio/app.py",
+    "files": [
+     "src/flask/sansio/app.py"
+    ]
+   },
+   {
+    "sha": "edebd3704437f19b5b137eaffe97130fe817d144",
+    "parent": "daf1510a4bda652ac2cfca03ec5567b03ddf8bf1",
+    "q": "rewrite docs, clean up typing for template decorators",
+    "files": [
+     "src/flask/sansio/app.py",
+     "src/flask/sansio/blueprints.py"
+    ]
+   },
+   {
+    "sha": "daf1510a4bda652ac2cfca03ec5567b03ddf8bf1",
+    "parent": "85c5d93cbd049c4bd0679c36fd1ddcae8c37b642",
+    "q": "use template_filter without parens",
+    "files": [
+     "src/flask/sansio/app.py",
+     "src/flask/sansio/blueprints.py"
+    ]
+   },
+   {
+    "sha": "d8259eb11900285af9b80b0fa47f841174c054e3",
+    "parent": "38b4c1e19b50494cfcdc9332899e09b7fed34979",
+    "q": "use Jinja name consistently",
+    "files": [
+     "src/flask/sansio/app.py",
+     "src/flask/templating.py"
+    ]
+   },
+   {
+    "sha": "9822a0351574790cb66c652fcc396ad7aa2b09d8",
+    "parent": "49b7e7bc8fb69d605719991d1c0a99fcee689053",
+    "q": "refactor stream_with_context for async views",
+    "files": [
+     "src/flask/helpers.py"
+    ]
+   },
+   {
+    "sha": "d44f1c65239c3e33509224aa1931631243dbfa7f",
+    "parent": "c56c5ec7c41e6ffd02516bf7cb80dd2ba9ba7aa3",
+    "q": "relax type hint for bytes io",
+    "files": [
+     "src/flask/helpers.py"
+    ]
+   },
+   {
+    "sha": "53b8f08218796d95764c5252bccd8a50a173a6fb",
+    "parent": "5addaf833b2e8c7a616f89dd8ad5a44b07d7c000",
+    "q": "push preserved contexts in correct order",
+    "files": [
+     "src/flask/testing.py"
+    ]
+   },
+   {
+    "sha": "fb54159861708558b5f5658ebdc14709d984361c",
+    "parent": "941efd4a36ed0f27e13758874f95e3aa1d3ee163",
+    "q": "secret key rotation: fix key list ordering",
+    "files": [
+     "src/flask/sessions.py"
+    ]
+   },
+   {
+    "sha": "410e5ab7ed0ef326fa8b5164a633863f137ffff5",
+    "parent": "bfffe87d4c2ea255b9a51432bebb3d28741245c4",
+    "q": "Accept `AsyncIterable` for responses",
+    "files": [
+     "src/flask/typing.py"
+    ]
+   },
+   {
+    "sha": "7d5d1874581209f66ad7bcdfb7f85b2b9a7ca471",
+    "parent": "c7c8dc38ea2890d62b7aaff7e4c016e4b98101b0",
+    "q": "better type checking during deprecation",
+    "files": [
+     "src/flask/__init__.py"
+    ]
+   },
+   {
+    "sha": "da600394865c06a4772c433c1a560453dcf4f868",
+    "parent": "08c480b3b31e896698bb773069026a61eb53d158",
+    "q": "Handle help arg by itself the same as no args",
+    "files": [
+     "src/flask/cli.py"
+    ]
+   },
+   {
+    "sha": "54c3f87af9f6c0d6622cec2c3d9695b0229fb8fa",
+    "parent": "ea08f155d8d37d515559534bbe0f80ef5185466c",
+    "q": "fix type hint for `cli_runner.invoke`",
+    "files": [
+     "src/flask/testing.py"
+    ]
+   },
+   {
+    "sha": "d22bfcd4cfe3b93daddfce8521f77447ca8d6b84",
+    "parent": "4fec712f329ceecd38729af6404a2c32aed83648",
+    "q": "remove previously deprecated code",
+    "files": [
+     "src/flask/__init__.py"
+    ]
+   },
+   {
+    "sha": "f49dbfd3e451006a485e81ebce030495131c4454",
+    "parent": "7b21d43d4c763b874bc86d4c2d69a48ee492dc22",
+    "q": "use generic bases for session",
+    "files": [
+     "src/flask/sessions.py"
+    ]
+   },
+   {
+    "sha": "4f7156f2c3271613b34d04040b502b9d7ae35eb9",
+    "parent": "10bdf61a0f751f3cb000f8f8ac5ac5b4bb535677",
+    "q": "configure and check trusted_hosts",
+    "files": [
+     "src/flask/app.py"
+    ]
+   },
+   {
+    "sha": "e13373f838ab34027c5a80e16a6cb8262d41eab7",
+    "parent": "7522c4bcdb10449dc919e0ffbdebb92fe66822b5",
+    "q": "enable secret key rotation",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/sessions.py"
+    ]
+   },
+   {
+    "sha": "2c3160304278d323da8485057770926d1b582579",
+    "parent": "ce08bc704e24c01582052f5c544fae181d08386f",
+    "q": "update env file precedence",
+    "files": [
+     "src/flask/cli.py"
+    ]
+   },
+   {
+    "sha": "c7a53888a1a514619b0611fd8b7928592f4ed612",
+    "parent": "62c56e08c43f5eb174d15dd050591cfba9aed548",
+    "q": "add config and docs for limits",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/wrappers.py"
+    ]
+   },
+   {
+    "sha": "1d610e44b396d11113bb6a5d168cc5e996a6dfb9",
+    "parent": "e8b91cd38aadafdf733558bbcea4810fa65bb849",
+    "q": "drop support for Python 3.8",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/config.py",
+     "src/flask/helpers.py",
+     "src/flask/sansio/scaffold.py",
+     "src/flask/typing.py"
+    ]
+   },
+   {
+    "sha": "28d5a4d71824ff5823ae310e3fd014b48b33d583",
+    "parent": "66af0e55ef6631d05c691707da19d0f1c46921ea",
+    "q": "add encoding parameter to open_resource",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/blueprints.py"
+    ]
+   },
+   {
+    "sha": "d718ecf6d3dfc4656d262154c59672437c1ea075",
+    "parent": "0ce27278d234c13ce00019540ff8e9891542d1f2",
+    "q": "Provide a configuration option to control automatic option responses",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/sansio/app.py"
+    ]
+   },
+   {
+    "sha": "c7da8c2aa3a923fc620ad480a8831a8a0f21ab37",
+    "parent": "bb16048ad74dfd07364226d02ab656f5a5cf6730",
+    "q": "Added python type annotation and return type.",
+    "files": [
+     "src/flask/sansio/app.py"
+    ]
+   },
+   {
+    "sha": "a363642a32880114c7944b1017f2f69bd4cc00eb",
+    "parent": "f958b6500b2aeb8edc578a07f00546becdad4c80",
+    "q": "fix mypy finding with new werkzeug endpoint type",
+    "files": [
+     "src/flask/wrappers.py"
+    ]
+   },
+   {
+    "sha": "5fdce4c331ac530280cc941179d364a07f4a1088",
+    "parent": "adb7dd99c295a28726c8d818fba54c7b3f958ecc",
+    "q": "Don't set the cli attribute in the sansio scaffold",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/blueprints.py",
+     "src/flask/sansio/app.py",
+     "src/flask/sansio/scaffold.py"
+    ]
+   },
+   {
+    "sha": "1af8f95785b85d0937153ee63d504c0b51934d80",
+    "parent": "3435d2ff1589eb0c1a85cc294a20985910a1a606",
+    "q": "fix super call in list comprehension",
+    "files": [
+     "src/flask/cli.py"
+    ]
+   },
+   {
+    "sha": "8fdab74cc80c39f45aa65da5dd029c8d262756c3",
+    "parent": "24ec38d6a0686f1a147420ebf4b31f5243e1cb42",
+    "q": "[pre-commit.ci] auto fixes from pre-commit.com hooks",
+    "files": [
+     "src/flask/helpers.py"
+    ]
+   },
+   {
+    "sha": "1d5abfadd7132c9a78e14e5ba6c07aed47115280",
+    "parent": "b97165db75c6f4e99c3307b4a5a1f3b0d9f4de25",
+    "q": "Fixing issue 5342: 'The double quote is missing in the string'",
+    "files": [
+     "src/flask/cli.py"
+    ]
+   },
+   {
+    "sha": "4104f29956b16f3e351462651ec3c6cc5a0dd069",
+    "parent": "66743d4f9d865775258c845db339d3fcccd016b5",
+    "q": "type hint fix for flask.send_file",
+    "files": [
+     "src/flask/helpers.py"
+    ]
+   },
+   {
+    "sha": "438edcdf01c392619449a6bdbb18f6cf72ef7bb9",
+    "parent": "b7c1290528f907c9f41afcdfd33a2227c73e26d3",
+    "q": "Allow self as an argument to url_for",
+    "files": [
+     "src/flask/app.py"
+    ]
+   },
+   {
+    "sha": "65271c105f7c247ecffc9a7121815276e092bd10",
+    "parent": "90967ccb9ab1f757c2637a68ea2e16b8da2605f4",
+    "q": "Remove print left in by accident",
+    "files": [
+     "src/flask/app.py"
+    ]
+   },
+   {
+    "sha": "80cf589a26d792820f135591eb8007bca891bf4f",
+    "parent": "cc80a47f5be6c60e53c42ef9378e6db3b0e183b1",
+    "q": "Correct the error handler typing",
+    "files": [
+     "src/flask/typing.py"
+    ]
+   },
+   {
+    "sha": "cc80a47f5be6c60e53c42ef9378e6db3b0e183b1",
+    "parent": "3f6b243cec6859185ea4064e84b33c07cc7febf6",
+    "q": "Widen the response typing",
+    "files": [
+     "src/flask/typing.py"
+    ]
+   },
+   {
+    "sha": "3f6b243cec6859185ea4064e84b33c07cc7febf6",
+    "parent": "72c85e80c8ef9e6d5b5644f7bb23cdc175ca3873",
+    "q": "Support async template context processors",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/typing.py"
+    ]
+   },
+   {
+    "sha": "72c85e80c8ef9e6d5b5644f7bb23cdc175ca3873",
+    "parent": "0ec7f713d679ceed2c605e62ac5d38d579f29fa0",
+    "q": "Provide an extendable merge blueprint funcs method",
+    "files": [
+     "src/flask/sansio/blueprints.py"
+    ]
+   },
+   {
+    "sha": "17e146ad949b3d80438faf95e81b53c543cb50f5",
+    "parent": "8a72b741616556b4f739ea79ab502c2d2038844a",
+    "q": "Pass maxsplit via kwarg to re.split",
+    "files": [
+     "src/flask/cli.py"
+    ]
+   },
+   {
+    "sha": "bda295d37fa3809c95a93d01dd605d0222109889",
+    "parent": "c8cf4694c60f0d81809468a1b45ec730496cc546",
+    "q": "fix use of importlib.util.find_spec",
+    "files": [
+     "src/flask/helpers.py",
+     "src/flask/scaffold.py"
+    ]
+   },
+   {
+    "sha": "84e11a1e827c0f55f9b9ee15952eddcf8a6492e0",
+    "parent": "367e1df785a71e9004d9a87a221652bfc5a964ac",
+    "q": "use importlib instead of pkgutil",
+    "files": [
+     "src/flask/helpers.py",
+     "src/flask/scaffold.py"
+    ]
+   },
+   {
+    "sha": "2abb7513dc52e9d9f2c73dde91f3b89d8f9492e4",
+    "parent": "4911012cf426af25668e5d9beb756a732ca1a4f4",
+    "q": "Allow for PathLike types for config file variables",
+    "files": [
+     "src/flask/config.py"
+    ]
+   },
+   {
+    "sha": "8646edca6f47e2cd57464081b3911218d4734f8d",
+    "parent": "a6367dac747c1e149c60767eee7e8aa9c281c58e",
+    "q": "set `Vary: Cookie` header consistently for session",
+    "files": [
+     "src/flask/sessions.py"
+    ]
+   },
+   {
+    "sha": "8705dd39c4fa563ea0fe0bf84c85da8fcc98b88d",
+    "parent": "9532cba45d2339e90ebf04f178b1e4f2064e7328",
+    "q": "set `Vary: Cookie` header consistently for session",
+    "files": [
+     "src/flask/sessions.py"
+    ]
+   },
+   {
+    "sha": "0ec9192cf25f5187d6521f2539489fa8d55336bb",
+    "parent": "345f18442ceb29f9e365af99fc85bdc5986323d2",
+    "q": "fix importing Markup from flask",
+    "files": [
+     "src/flask/__init__.py"
+    ]
+   },
+   {
+    "sha": "2e8fe7b2f2b541a60c90c625446647b22c5cacc2",
+    "parent": "9659b11a45281662c6aa1194dc95b46b1f566ba6",
+    "q": "drop support for python 3.7",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/helpers.py",
+     "src/flask/sessions.py"
+    ]
+   },
+   {
+    "sha": "84c007d34f7f0b8737310fe4d67be12c463e0130",
+    "parent": "182ce3dd15dfa3537391c3efaf9c3ff407d134d4",
+    "q": "show subdomain or host in routes output",
+    "files": [
+     "src/flask/cli.py"
+    ]
+   },
+   {
+    "sha": "8239765a4410d13d489e299a99e4a4c6951e190b",
+    "parent": "a05c0c6b7232aac38899234a6c4f071f9005a502",
+    "q": "allow async signal receivers",
+    "files": [
+     "src/flask/app.py",
+     "src/flask/ctx.py",
+     "src/flask/helpers.py",
+     "src/flask/templating.py"
+    ]
+   },
+   {
+    "sha": "9cb1a7a52d7927071e2b737d52f902f006969e82",
+    "parent": "e1e4e82096efbf25aa3c65b706aec60f1b00dec7",
+    "q": "blinker is required, signals are always available",
+    "files": [
+     "src/flask/__init__.py",
+     "src/flask/signals.py"
+    ]
+   },
+   {
+    "sha": "b626a9387900a9f717eb42765275adc0bf0875e3",
+    "parent": "c9a5660cfd0be150b598325697f6f19019af0ef8",
+    "q": "Allow Response subclasses to set default_mimetype as None",
+    "files": [
+     "src/flask/wrappers.py"
+    ]
+   }
+  ]
+ },
+ "zod": {
+  "url": "https://github.com/colinhacks/zod",
+  "changes": [
+   {
+    "sha": "43ef1883df72bf73116cd49c5f9e5be057a6ced1",
+    "parent": "03e2223d5bdf5c0ff97d2eeb59ce9aa608d10c4a",
+    "q": "add z.serialize() and z.deserialize()",
+    "files": [
+     "packages/zod/src/v4/classic/external.ts",
+     "packages/zod/src/v4/core/api.ts",
+     "packages/zod/src/v4/core/index.ts",
+     "packages/zod/src/v4/core/util.ts",
+     "packages/zod/src/v4/mini/external.ts"
+    ]
+   },
+   {
+    "sha": "a68a1aee7b3b4c189bac19680dd6f0a1ac9e9e9f",
+    "parent": "80ebcbb5ca662712a500bfbe111cf3ef17fc8ff9",
+    "q": "reject a backslash in a URL's authority",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "80ebcbb5ca662712a500bfbe111cf3ef17fc8ff9",
+    "parent": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+    "q": "copy a constant .catch() value on every failed parse",
+    "files": [
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "410dd2641e460c54f039d28460948a62adfcf00e",
+    "parent": "4c2fdb5d3ece6b22f29054d899fd3386b4d226ef",
+    "q": "report each union option's full issue list again, undoing",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "4c2fdb5d3ece6b22f29054d899fd3386b4d226ef",
+    "parent": "3202cedf255f9cb1df1b790ae481b8aa04009813",
+    "q": "collect a failed compiled parse's issues in a second compiled pass",
+    "files": [
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "3202cedf255f9cb1df1b790ae481b8aa04009813",
+    "parent": "d941e959d0f537a4a9e650c1eb15b3c771318009",
+    "q": "keep validate's when checks off unfinished values, and order tuple issues by path",
+    "files": [
+     "packages/zod/src/v4/core/memoizer.ts",
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "d941e959d0f537a4a9e650c1eb15b3c771318009",
+    "parent": "e328b69964754c751f3d4f5353776cb29463e048",
+    "q": "merge each pair of intersection outputs once, keeping cycles and shared nodes",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "e328b69964754c751f3d4f5353776cb29463e048",
+    "parent": "4e12d593189e6fcc7f43b2624eeb85e527d9d213",
+    "q": "match the runtime on rest tuples and a failing catch in z.compile",
+    "files": [
+     "packages/zod/src/v4/core/compile.ts"
+    ]
+   },
+   {
+    "sha": "4e12d593189e6fcc7f43b2624eeb85e527d9d213",
+    "parent": "6547554142c45b14ced0eb45b2ea1d32a2dec17d",
+    "q": "apply a compiled default when a check rewrites the value to undefined",
+    "files": [
+     "packages/zod/src/v4/core/compile.ts"
+    ]
+   },
+   {
+    "sha": "55a0f6fbc8e31c73d14261840ac1ea5f5938f235",
+    "parent": "4690a905c2364ec0be6293ff663bc61a903b6184",
+    "q": "add a non-enumerable issues to a failed safeParse and build its error through a shared accessor",
+    "files": [
+     "packages/zod/src/v4/classic/parse.ts",
+     "packages/zod/src/v4/core/parse.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "4690a905c2364ec0be6293ff663bc61a903b6184",
+    "parent": "81e631457e191330e2d8e7d1960202a7244a4de6",
+    "q": "close z.compile codegen gaps on defaults, optional keys and unions",
+    "files": [
+     "packages/zod/src/v4/classic/schemas.ts",
+     "packages/zod/src/v4/core/api.ts",
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/core/util.ts",
+     "packages/zod/src/v4/mini/schemas.ts"
+    ]
+   },
+   {
+    "sha": "81e631457e191330e2d8e7d1960202a7244a4de6",
+    "parent": "9120e97787bbcdf35ad4508c973ad297fa85aeed",
+    "q": "reject prototype keys in z.hash and restore the built hostname check",
+    "files": [
+     "packages/zod/src/v4/classic/schemas.ts",
+     "packages/zod/src/v4/mini/schemas.ts"
+    ]
+   },
+   {
+    "sha": "9120e97787bbcdf35ad4508c973ad297fa85aeed",
+    "parent": "8ec9df612f4cd26ee4892eaacda49c0b5ebaed85",
+    "q": "compile an object's fast path on its third parse, from smaller code",
+    "files": [
+     "packages/zod/src/v4/core/core.ts",
+     "packages/zod/src/v4/core/schemas.ts",
+     "vitest.config.ts"
+    ]
+   },
+   {
+    "sha": "8ec9df612f4cd26ee4892eaacda49c0b5ebaed85",
+    "parent": "a17d6403eff8d4ed455db63636842ef9e541f4e7",
+    "q": "cheaper schema construction at startup",
+    "files": [
+     "packages/zod/src/v4/core/core.ts",
+     "packages/zod/src/v4/core/memoizer.ts",
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "a17d6403eff8d4ed455db63636842ef9e541f4e7",
+    "parent": "6be58242b67316ff4ea8848f11f41559e13d2bd1",
+    "q": "remove the 100-issue cap on replayed issues",
+    "files": [
+     "packages/zod/src/v4/core/memoizer.ts"
+    ]
+   },
+   {
+    "sha": "6be58242b67316ff4ea8848f11f41559e13d2bd1",
+    "parent": "d8df72cf5f736f24f7a0672d3f462b79ec274909",
+    "q": "stop materializing internal namespaces in bundles",
+    "files": [
+     "packages/zod/src/v4/classic/from-json-schema.ts",
+     "packages/zod/src/v4/classic/schemas.ts",
+     "packages/zod/src/v4/mini/schemas.ts"
+    ]
+   },
+   {
+    "sha": "d8df72cf5f736f24f7a0672d3f462b79ec274909",
+    "parent": "a488d758b2b668710023b0a76d5efe52a0209c82",
+    "q": "check every earlier part before rewriting a template literal's catch-all",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "a488d758b2b668710023b0a76d5efe52a0209c82",
+    "parent": "9758cb66f47e82328f80ca59974dad0707f9ed48",
+    "q": "stringify ZodError message without the bigint replacer first",
+    "files": [
+     "packages/zod/src/v4/classic/errors.ts",
+     "packages/zod/src/v4/core/errors.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "c2f7775808bd38e051850ec347005529f786f5d5",
+    "parent": "d0e9ecbeee66b84463228edf1b777dca7a7659d3",
+    "q": "fail an intersection whose operand stopped at a rejected key",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "d0e9ecbeee66b84463228edf1b777dca7a7659d3",
+    "parent": "d40c329910436e528d3c26cb1b9179e05abebf05",
+    "q": "make fromJSONSchema reject a key any allOf member rejects",
+    "files": [
+     "packages/zod/src/v4/classic/from-json-schema.ts",
+     "packages/zod/src/v4/core/json-schema-processors.ts",
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/core/to-json-schema.ts"
+    ]
+   },
+   {
+    "sha": "d40c329910436e528d3c26cb1b9179e05abebf05",
+    "parent": "43f0ef43ff7ce8042f02ed92f21a6420ebe47aaa",
+    "q": "unwind the memoizer's stack when a parse throws",
+    "files": [
+     "packages/zod/src/v4/core/memoizer.ts"
+    ]
+   },
+   {
+    "sha": "43f0ef43ff7ce8042f02ed92f21a6420ebe47aaa",
+    "parent": "5c2b41f2d6f0f5b1fed1bfd66165b74580d60b82",
+    "q": "report an issue every union option shares once, beside the union",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "5c2b41f2d6f0f5b1fed1bfd66165b74580d60b82",
+    "parent": "2a343ed2a4ffbea73fb83862ee1e317662292481",
+    "q": "parse a cyclic node again once a node it skipped fails",
+    "files": [
+     "packages/zod/src/v4/core/memoizer.ts"
+    ]
+   },
+   {
+    "sha": "2a343ed2a4ffbea73fb83862ee1e317662292481",
+    "parent": "41e286c2a1233a3b088d2d2608f2209536b73aea",
+    "q": "let z.intersection merge cyclic outputs instead of overflowing",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "41e286c2a1233a3b088d2d2608f2209536b73aea",
+    "parent": "e32e08836e451e26f53f5ff6efe4fb92b07a47ad",
+    "q": "stop shared nodes from doubling the issue count per level",
+    "files": [
+     "packages/zod/src/v4/core/memoizer.ts"
+    ]
+   },
+   {
+    "sha": "90bf57b8e96a3729d766fff3185d39b2ab3ba016",
+    "parent": "c5ce5f60c1313d685ad20a2d86ef5db25aafd6fb",
+    "q": "skip a record key that converts to __proto__ at the write",
+    "files": [
+     "packages/zod/src/v3/helpers/parseUtil.ts",
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "c5ce5f60c1313d685ad20a2d86ef5db25aafd6fb",
+    "parent": "00f532f1c59f534168eb13154f91a09e2721a8d1",
+    "q": "hand an intersection's rejection back to the runtime in compiled code",
+    "files": [
+     "packages/zod/src/v4/core/compile.ts"
+    ]
+   },
+   {
+    "sha": "00f532f1c59f534168eb13154f91a09e2721a8d1",
+    "parent": "1e099241d9fa2dd2f029dd43a8488ba5ceae1f4e",
+    "q": "resolve the whole JSON Pointer in a fromJSONSchema $ref",
+    "files": [
+     "packages/zod/src/v4/classic/from-json-schema.ts"
+    ]
+   },
+   {
+    "sha": "1e099241d9fa2dd2f029dd43a8488ba5ceae1f4e",
+    "parent": "fef16cba0cf6668eb25ecc32fdfe2ce0a46f6f80",
+    "q": "list null in nullable enums in openapi-3.0 output",
+    "files": [
+     "packages/zod/src/v4/core/json-schema-processors.ts",
+     "packages/zod/src/v4/core/to-json-schema.ts"
+    ]
+   },
+   {
+    "sha": "4fb18a3eef81c50d77194607bcbc1e76a9a48487",
+    "parent": "b539e16671e0aa7aa1739a2b1102cc26ed5267ee",
+    "q": "remove literal \"undefined\" from lt and hy messages",
+    "files": [
+     "packages/zod/src/v4/locales/hy.ts",
+     "packages/zod/src/v4/locales/lt.ts"
+    ]
+   },
+   {
+    "sha": "b539e16671e0aa7aa1739a2b1102cc26ed5267ee",
+    "parent": "19c40d2072288b4cafec851e9d056a72a88e5973",
+    "q": "emit valid JSON Schema for empty tuples",
+    "files": [
+     "packages/zod/src/v4/core/json-schema-processors.ts"
+    ]
+   },
+   {
+    "sha": "19c40d2072288b4cafec851e9d056a72a88e5973",
+    "parent": "6fd0477452e861093163cfd66e3c61369208a19c",
+    "q": "copy a path a transform pushes before any receiver prefixes it",
+    "files": [
+     "packages/zod/src/v4/classic/schemas.ts",
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "6fd0477452e861093163cfd66e3c61369208a19c",
+    "parent": "2ec830fd27f54d593d7814b0865c4bc190ae8426",
+    "q": "re-run a z.lazy getter that threw instead of answering undefined",
+    "files": [
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "2ec830fd27f54d593d7814b0865c4bc190ae8426",
+    "parent": "a6b6263a9e1be184acc35ac44d075234dda8c639",
+    "q": "wait on a node a concurrent async visit still holds",
+    "files": [
+     "packages/zod/src/v4/core/memoizer.ts"
+    ]
+   },
+   {
+    "sha": "ab1e132c0a5da27dcf4732b4e8783f22ce4adf2b",
+    "parent": "cc96d77a0328b237b0a93941cc1334da896e6e83",
+    "q": "report a capped union option on encode",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "cc96d77a0328b237b0a93941cc1334da896e6e83",
+    "parent": "8651451b82b454847ef9d6d8cc533496853a10d8",
+    "q": "skip a shape key that has no descriptor",
+    "files": [
+     "packages/zod/src/v4/core/memoizer.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "2720b8a5de7c273df4cc0e87459fc1c370073032",
+    "parent": "30d0f9fd11d6a026900d7291c0c6e8ab3553764d",
+    "q": "stop Rollup warning about annotation tokens in comments",
+    "files": [
+     "packages/zod/src/v4/core/regexes.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "2554b70c3d4a80273381e61d527d820720626440",
+    "parent": "b1f6ba06c5de0e600640917615e5df70fa73f060",
+    "q": "prefix issue paths in place in the object JIT",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "b1f6ba06c5de0e600640917615e5df70fa73f060",
+    "parent": "3a2080512f4bb43b22879968856d987aaccf6125",
+    "q": "run nested checks when encoding a recursive schema",
+    "files": [
+     "packages/zod/src/v4/core/memoizer.ts"
+    ]
+   },
+   {
+    "sha": "3a2080512f4bb43b22879968856d987aaccf6125",
+    "parent": "1bd44af56281dc2908f17b4625076a892b4b7f83",
+    "q": "match z.templateLiteral with string parts in linear time",
+    "files": [
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "1bd44af56281dc2908f17b4625076a892b4b7f83",
+    "parent": "c504186332c00ef0059b685e6b93c4cc09891c77",
+    "q": "stop the memoizer copying every issue below each recursive node",
+    "files": [
+     "packages/zod/src/v4/core/memoizer.ts"
+    ]
+   },
+   {
+    "sha": "c504186332c00ef0059b685e6b93c4cc09891c77",
+    "parent": "33494f3a1ee92687879cebd196a6f3e6734c529a",
+    "q": "forward a child's issues without spreading them into push()",
+    "files": [
+     "packages/zod/src/v4/core/checks.ts",
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "7989d0743aa1c1966806adb497397a40dd6ba6ff",
+    "parent": "a4a049bf88bbcf442c0e3ad3028ca7bd2398297f",
+    "q": "check a size bound placed after a refinement, and on encode",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "a4a049bf88bbcf442c0e3ad3028ca7bd2398297f",
+    "parent": "c987c29ef832d7bc084b0703d4ded981786066b1",
+    "q": "reconcile intersection keys in linear time",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "c987c29ef832d7bc084b0703d4ded981786066b1",
+    "parent": "586813ac93773ca781250553310e169736fb8caf",
+    "q": "check array and set size bounds before parsing elements",
+    "files": [
+     "packages/zod/src/v3/types.ts"
+    ]
+   },
+   {
+    "sha": "586813ac93773ca781250553310e169736fb8caf",
+    "parent": "afdac65e0f80c0ccf9e8909da97c411567908b57",
+    "q": "write each async tuple rest element to its own index",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "680d19f7d1e042e55934209caeb79bc843b94f44",
+    "parent": "40a5dba080b065cc430e5b0e64a8058d68c1660d",
+    "q": "report a union option that only checks rejected",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "40a5dba080b065cc430e5b0e64a8058d68c1660d",
+    "parent": "311cd74b2765ff7c7b58add60e37c5a0ea7a1972",
+    "q": "add Sizable.map to es, fr, he, hr and lt, and check Sizable parity from source",
+    "files": [
+     "packages/zod/src/v4/locales/es.ts",
+     "packages/zod/src/v4/locales/fr.ts",
+     "packages/zod/src/v4/locales/he.ts",
+     "packages/zod/src/v4/locales/hr.ts",
+     "packages/zod/src/v4/locales/lt.ts"
+    ]
+   },
+   {
+    "sha": "311cd74b2765ff7c7b58add60e37c5a0ea7a1972",
+    "parent": "b500a2ee95134f81d74da7911d7378dd2853d042",
+    "q": "run a record's key schema on an own __proto__ key",
+    "files": [
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "a0ebf970f2d752e5f58527cd2942ff48be4f46bd",
+    "parent": "a2ba4a67986a3e6b2b131be30084a2f460d9ea67",
+    "q": "check array, set and map size bounds before parsing elements",
+    "files": [
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/core/util.ts"
+    ]
+   },
+   {
+    "sha": "a2ba4a67986a3e6b2b131be30084a2f460d9ea67",
+    "parent": "c42596bd1c87e941d7241d10e012c5c196adcc10",
+    "q": "declare record output and input as members, not base type arguments",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "56222cd1532c07bcb91b67df529cab4c0a215330",
+    "parent": "de65a5cb39ed22a507fac935788f718fa88d104f",
+    "q": "key the .properties() shape off the instance type",
+    "files": [
+     "packages/zod/src/v4/classic/schemas.ts"
+    ]
+   },
+   {
+    "sha": "ad32d7512ce4fe4d4b3cfc0d1f3ce93b2e553519",
+    "parent": "12e6272746eb79c9713f4818e85a15231bd368b6",
+    "q": "reduce validation and schema allocation overhead",
+    "files": [
+     "packages/zod/src/v4/core/api.ts",
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/core/core.ts",
+     "packages/zod/src/v4/core/json-schema-processors.ts",
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "9446b5cc14c5bf137790f1f66abf602044871223",
+    "parent": "0c483c58849fdb6445aea4f54b1bac6b57ab3d22",
+    "q": "preserve undefined prefault outputs and object keys",
+    "files": [
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/core/schemas.ts",
+     "packages/zod/src/v4/mini/schemas.ts"
+    ]
+   },
+   {
+    "sha": "b12aa523e7e2617c4296cccf9b24d6558ed23e95",
+    "parent": "dd9c36fa2ddcee79f71d19f9635586c7b65ead86",
+    "q": "preserve unique tags with defaulted discriminators",
+    "files": [
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "dd9c36fa2ddcee79f71d19f9635586c7b65ead86",
+    "parent": "574d480fb443d3fd396efbcb8230f3dfee4a2cd2",
+    "q": "defer recursive object index inference",
+    "files": [
+     "packages/zod/src/v4/core/schemas.ts"
+    ]
+   },
+   {
+    "sha": "574d480fb443d3fd396efbcb8230f3dfee4a2cd2",
+    "parent": "c532d766de54e13aea5d03698980bf7d976fc544",
+    "q": "clarify Tajik discriminator value message",
+    "files": [
+     "packages/zod/src/v4/locales/tg.ts"
+    ]
+   },
+   {
+    "sha": "3b1549922b56ec17c9c47a521963f820930068e1",
+    "parent": "1c51cbe0fe23d09f8d520b31487d50a01588fae5",
+    "q": "add Tajik (`tg`) locale",
+    "files": [
+     "packages/zod/src/v4/locales/index.ts"
+    ]
+   },
+   {
+    "sha": "213ee75d2ad6e41508587c3fab8246967f006993",
+    "parent": "f9465d4e6497f92fe85ef7118ea64d7f86c28676",
+    "q": "add z.withParser for externally generated parsers",
+    "files": [
+     "packages/zod/src/v4/classic/external.ts",
+     "packages/zod/src/v4/core/compile.ts",
+     "packages/zod/src/v4/mini/external.ts"
+    ]
+   },
+   {
+    "sha": "f7fd5548063f55a74847b2711630c9b3f8ea00d4",
+    "parent": "36f17960d1defca5d0896d9424f4e1059fbbf081",
+    "q": "drop the lookaheads from the email regex",
+    "files": [
+     "packages/zod/src/v4/core/regexes.ts"
+    ]
+   }
+  ]
+ },
+ "caddy": {
+  "url": "https://github.com/caddyserver/caddy",
+  "changes": [
+   {
+    "sha": "717e842a63e41ceba45762dd967ae60817cf080e",
+    "parent": "b1931520f6f58f04f961a0f1ec7d08f5b5b3e27b",
+    "q": "add default sizes to ip_mask, don't log <nil>",
+    "files": [
+     "modules/logging/filters.go"
+    ]
+   },
+   {
+    "sha": "b1931520f6f58f04f961a0f1ec7d08f5b5b3e27b",
+    "parent": "0c42171e302697c4bed54c0ee2a9cfe3056b7635",
+    "q": "allow snippets to use {block} more than once",
+    "files": [
+     "caddyconfig/caddyfile/parse.go"
+    ]
+   },
+   {
+    "sha": "0c42171e302697c4bed54c0ee2a9cfe3056b7635",
+    "parent": "d9f2c2f93c655bfba74f5600997a858c39e13f00",
+    "q": "expand placeholders in input_regexp outputs",
+    "files": [
+     "modules/caddyhttp/map/map.go"
+    ]
+   },
+   {
+    "sha": "90cc27b1353d1232546efc853a7ab798fb4923f3",
+    "parent": "517dd4ca59460177a541d53f18d5d8d3ca1f628a",
+    "q": "apply changed file options on reload",
+    "files": [
+     "caddy.go",
+     "logging.go",
+     "modules/logging/filewriter.go"
+    ]
+   },
+   {
+    "sha": "517dd4ca59460177a541d53f18d5d8d3ca1f628a",
+    "parent": "8823e096958aa2774fe6f48f693928bd969a56b3",
+    "q": "reopen externally rotated files on reload",
+    "files": [
+     "caddy.go",
+     "logging.go",
+     "modules/logging/filewriter.go"
+    ]
+   },
+   {
+    "sha": "8823e096958aa2774fe6f48f693928bd969a56b3",
+    "parent": "d024261f4f4f19410b867628c92efe33729cad1e",
+    "q": "allow identical snippets to be declared more than once",
+    "files": [
+     "caddyconfig/caddyfile/parse.go"
+    ]
+   },
+   {
+    "sha": "d024261f4f4f19410b867628c92efe33729cad1e",
+    "parent": "9803f85730b6b8c68f6e16abf7e74187fb176dd6",
+    "q": "send events to the active config after a reload",
+    "files": [
+     "modules/caddytls/automation.go",
+     "modules/caddytls/tls.go"
+    ]
+   },
+   {
+    "sha": "9803f85730b6b8c68f6e16abf7e74187fb176dd6",
+    "parent": "1b5bdf085800519e2112963537b111d7db410a29",
+    "q": "hash the upstream and key without joining them",
+    "files": [
+     "modules/caddyhttp/reverseproxy/selectionpolicies.go"
+    ]
+   },
+   {
+    "sha": "1b5bdf085800519e2112963537b111d7db410a29",
+    "parent": "a638cd560518ac3a64db466ba023ee99d853d036",
+    "q": "don't log sites without 'log' when a wildcard site logs",
+    "files": [
+     "caddyconfig/httpcaddyfile/directives.go",
+     "caddyconfig/httpcaddyfile/httptype.go",
+     "modules/caddyhttp/server.go"
+    ]
+   },
+   {
+    "sha": "a638cd560518ac3a64db466ba023ee99d853d036",
+    "parent": "73deb8c164c8409330b1617a8b0362f741af62b6",
+    "q": "let a named route run its groups each time it is invoked",
+    "files": [
+     "modules/caddyhttp/invoke.go"
+    ]
+   },
+   {
+    "sha": "73deb8c164c8409330b1617a8b0362f741af62b6",
+    "parent": "190350c257a1ec0d373ad978e8ecf9aa459627c3",
+    "q": "don't prepare log fields that aren't logged",
+    "files": [
+     "modules/caddyhttp/reverseproxy/fastcgi/fastcgi.go",
+     "modules/caddyhttp/reverseproxy/reverseproxy.go",
+     "modules/caddyhttp/reverseproxy/streaming.go"
+    ]
+   },
+   {
+    "sha": "190350c257a1ec0d373ad978e8ecf9aa459627c3",
+    "parent": "b2fb259d187fcd05116eb51854d6f2ef8d2d6fc2",
+    "q": "don't ignore client_auth arguments and unused trust pools",
+    "files": [
+     "modules/caddytls/connpolicy.go"
+    ]
+   },
+   {
+    "sha": "b2fb259d187fcd05116eb51854d6f2ef8d2d6fc2",
+    "parent": "927c506056aec96e65fd29b40dcb12b730cbf9d0",
+    "q": "treat an empty request path as /",
+    "files": [
+     "modules/caddyhttp/server.go"
+    ]
+   },
+   {
+    "sha": "927c506056aec96e65fd29b40dcb12b730cbf9d0",
+    "parent": "8697af5c5521b5d37c725dca60f324aac1105846",
+    "q": "publish cache options when the TLS app starts",
+    "files": [
+     "modules/caddytls/tls.go"
+    ]
+   },
+   {
+    "sha": "8697af5c5521b5d37c725dca60f324aac1105846",
+    "parent": "5b2fe2fa74909a4b66a7a7a34bb846620989dfbc",
+    "q": "fail the request when a param name cannot fit in a record",
+    "files": [
+     "modules/caddyhttp/reverseproxy/fastcgi/writer.go",
+     "modules/caddyhttp/reverseproxy/reverseproxy.go"
+    ]
+   },
+   {
+    "sha": "5b2fe2fa74909a4b66a7a7a34bb846620989dfbc",
+    "parent": "b70cf6feb3c3173bcfd81ca7ff9a36a030a8b70e",
+    "q": "don't send precompressed sidecar headers on error responses",
+    "files": [
+     "modules/caddyhttp/fileserver/staticfiles.go"
+    ]
+   },
+   {
+    "sha": "3154704a534b58ff57205ceacbc7848608175670",
+    "parent": "8dadd2b9e79ff6deb43747b9f0ed0c4ce6975f53",
+    "q": "Add status_code option to http_redirect listener wrapper",
+    "files": [
+     "modules/caddyhttp/httpredirectlistener.go"
+    ]
+   },
+   {
+    "sha": "8dadd2b9e79ff6deb43747b9f0ed0c4ce6975f53",
+    "parent": "c871fbe24a4347dafc0258732ebfcd21f97e6d85",
+    "q": "fix Unicode path prefix and suffix stripping",
+    "files": [
+     "modules/caddyhttp/rewrite/rewrite.go"
+    ]
+   },
+   {
+    "sha": "c871fbe24a4347dafc0258732ebfcd21f97e6d85",
+    "parent": "623189a03d45d26ddd57435ec330b6762c825aa4",
+    "q": "core, httpcaddyfile: warn when a site uses the admin address",
+    "files": [
+     "admin.go",
+     "caddyconfig/httpcaddyfile/httptype.go",
+     "listeners.go"
+    ]
+   },
+   {
+    "sha": "623189a03d45d26ddd57435ec330b6762c825aa4",
+    "parent": "43b011b2ae925fa198b27f7b766a5c3b9b338d6c",
+    "q": "reuse static hide-path list across requests",
+    "files": [
+     "modules/caddyhttp/fileserver/staticfiles.go"
+    ]
+   },
+   {
+    "sha": "43b011b2ae925fa198b27f7b766a5c3b9b338d6c",
+    "parent": "48192e8fe36dc7a857539149a5d17d9307e0d464",
+    "q": "correct the docs of the listener wrapper",
+    "files": [
+     "modules/caddyhttp/proxyprotocol/listenerwrapper.go",
+     "modules/caddyhttp/proxyprotocol/policy.go"
+    ]
+   },
+   {
+    "sha": "48192e8fe36dc7a857539149a5d17d9307e0d464",
+    "parent": "4a6e309238d25c23eac9150c6284ef1a39f255d8",
+    "q": "caddypki, caddytls: fix data races in CA methods and storage cleaning",
+    "files": [
+     "modules/caddypki/ca.go",
+     "modules/caddytls/tls.go"
+    ]
+   },
+   {
+    "sha": "73832f561159f2f9fb22aa3d7a9d697abb70f17f",
+    "parent": "5069073f34f821a0f84d9f9d3213a6a0f44f6b48",
+    "q": "keep the client's address in httpInclude",
+    "files": [
+     "modules/caddyhttp/templates/tplcontext.go"
+    ]
+   },
+   {
+    "sha": "5069073f34f821a0f84d9f9d3213a6a0f44f6b48",
+    "parent": "1bb9982cba7f95429583eefa78bed4b86e878df7",
+    "q": "don't synthesize tls.client values without a client cert",
+    "files": [
+     "modules/caddyhttp/replacer.go"
+    ]
+   },
+   {
+    "sha": "1bb9982cba7f95429583eefa78bed4b86e878df7",
+    "parent": "46d2f106d091bc270dd7118abb398cabe3394367",
+    "q": "refuse methods with lowercase letters",
+    "files": [
+     "modules/caddyhttp/server.go"
+    ]
+   },
+   {
+    "sha": "ee4ddba65396ab05cf9490b0602c315afc1f726f",
+    "parent": "6d6b73617e5e92808ccb1f1abcef404192fd439c",
+    "q": "preserve wildcard client auth unless explicitly disabled",
+    "files": [
+     "caddyconfig/httpcaddyfile/builtins.go",
+     "caddyconfig/httpcaddyfile/httptype.go"
+    ]
+   },
+   {
+    "sha": "6d6b73617e5e92808ccb1f1abcef404192fd439c",
+    "parent": "e19bf544d24347a8ef0ffa8ca51c743496b0b34d",
+    "q": "set the length of empty HTTP/3 requests",
+    "files": [
+     "modules/caddyhttp/reverseproxy/reverseproxy.go"
+    ]
+   },
+   {
+    "sha": "e19bf544d24347a8ef0ffa8ca51c743496b0b34d",
+    "parent": "ed8de575b7573821fb3f0634430eef325ccdde63",
+    "q": "write the storage export archive with mode 0600",
+    "files": [
+     "cmd/storagefuncs.go"
+    ]
+   },
+   {
+    "sha": "ed8de575b7573821fb3f0634430eef325ccdde63",
+    "parent": "9cbb4de875c2939dfa9e84f3e462b750a83b8e61",
+    "q": "don't forward unsafe trailers",
+    "files": [
+     "modules/caddyhttp/headers/headers.go",
+     "modules/caddyhttp/reverseproxy/reverseproxy.go"
+    ]
+   },
+   {
+    "sha": "9cbb4de875c2939dfa9e84f3e462b750a83b8e61",
+    "parent": "2a18074f0749a833cd9bab6f8d2fdfa6f7de36be",
+    "q": "treat IPv4-mapped IPv6 addresses of clients as IPv4",
+    "files": [
+     "internal/ranges.go",
+     "modules/caddyhttp/ip_matchers.go",
+     "modules/caddyhttp/ip_range.go",
+     "modules/caddyhttp/server.go"
+    ]
+   },
+   {
+    "sha": "2a18074f0749a833cd9bab6f8d2fdfa6f7de36be",
+    "parent": "5337163d9029a388b85e403e2622254d4ab7235d",
+    "q": "don't run error routes for a rejected host",
+    "files": [
+     "modules/caddyhttp/server.go"
+    ]
+   },
+   {
+    "sha": "924e3b48b230200990ddb96c48912d2a6cff21b9",
+    "parent": "7e6570f378e5838d8108161da2e8a9df0fa2cbd1",
+    "q": "reduce lock contention when provisioning dynamic upstreams",
+    "files": [
+     "modules/caddyhttp/reverseproxy/hosts.go",
+     "modules/caddyhttp/reverseproxy/reverseproxy.go"
+    ]
+   },
+   {
+    "sha": "7e6570f378e5838d8108161da2e8a9df0fa2cbd1",
+    "parent": "035fa30c26eef04cf40947fef67c845ae44053d9",
+    "q": "add max_age configuration to cookie lb policy",
+    "files": [
+     "modules/caddyhttp/reverseproxy/selectionpolicies.go"
+    ]
+   },
+   {
+    "sha": "035fa30c26eef04cf40947fef67c845ae44053d9",
+    "parent": "1cb19675f5c573752812020f5f7d71d96354bcde",
+    "q": "reuse *io.LimitedReader in IdleTimeoutWriter.ReadFrom to preserve sendfile",
+    "files": [
+     "modules/caddyhttp/idletimeout.go"
+    ]
+   },
+   {
+    "sha": "1cb19675f5c573752812020f5f7d71d96354bcde",
+    "parent": "78f43c87ec1f1028631b612061eb57bef44d5f72",
+    "q": "Fix caddytest config comparison",
+    "files": [
+     "caddytest/caddytest.go"
+    ]
+   },
+   {
+    "sha": "78f43c87ec1f1028631b612061eb57bef44d5f72",
+    "parent": "46e465ee42c346fd8c6dcde21131219dd18a8b10",
+    "q": "reduce allocations in calculateEtag",
+    "files": [
+     "modules/caddyhttp/fileserver/staticfiles.go"
+    ]
+   },
+   {
+    "sha": "46e465ee42c346fd8c6dcde21131219dd18a8b10",
+    "parent": "9a0e0f2658e1da121710084acea03a6ee78b5a2e",
+    "q": "Emit network address in health events",
+    "files": [
+     "modules/caddyhttp/reverseproxy/healthchecks.go"
+    ]
+   },
+   {
+    "sha": "9a0e0f2658e1da121710084acea03a6ee78b5a2e",
+    "parent": "c4449de780ad9eb6ce4ab3d539f65dc07c83a0d6",
+    "q": "use xxhash.Sum64String in load balancer hashing",
+    "files": [
+     "modules/caddyhttp/reverseproxy/selectionpolicies.go"
+    ]
+   },
+   {
+    "sha": "d199de79cf24d7835141202f7780c4f172febb9d",
+    "parent": "be168cfa8f325c076c342d74f2a2a560455b73a5",
+    "q": "keep the encoded ETag on 304 responses",
+    "files": [
+     "modules/caddyhttp/encode/encode.go"
+    ]
+   },
+   {
+    "sha": "be168cfa8f325c076c342d74f2a2a560455b73a5",
+    "parent": "41d11ec4b4cbeb7f7507462785ee88144a1e667f",
+    "q": "honor stream_buffer_size for upgraded connections",
+    "files": [
+     "modules/caddyhttp/responsewriter.go",
+     "modules/caddyhttp/reverseproxy/streaming.go"
+    ]
+   },
+   {
+    "sha": "41d11ec4b4cbeb7f7507462785ee88144a1e667f",
+    "parent": "7b8b096205b4f31e0397eb1c12b283ff6835c501",
+    "q": "check rewritten method when clearing request body",
+    "files": [
+     "modules/caddyhttp/reverseproxy/reverseproxy.go"
+    ]
+   },
+   {
+    "sha": "7b8b096205b4f31e0397eb1c12b283ff6835c501",
+    "parent": "795a89247211d85afa8805966a86edbe4691f7e1",
+    "q": "preserve RawPath and ForceQuery in active health checks",
+    "files": [
+     "modules/caddyhttp/reverseproxy/healthchecks.go"
+    ]
+   },
+   {
+    "sha": "795a89247211d85afa8805966a86edbe4691f7e1",
+    "parent": "047b91398fd1c0c12f49114b82759bebe3347256",
+    "q": "Reject extra arguments to redir",
+    "files": [
+     "caddyconfig/httpcaddyfile/builtins.go"
+    ]
+   },
+   {
+    "sha": "047b91398fd1c0c12f49114b82759bebe3347256",
+    "parent": "fcf088579decad6b2d8985a1a8a1dc232dec1f93",
+    "q": "Reject same-line arguments for block-only directives",
+    "files": [
+     "modules/caddyhttp/intercept/intercept.go",
+     "modules/caddyhttp/requestbody/caddyfile.go",
+     "modules/caddyhttp/templates/caddyfile.go",
+     "modules/caddyhttp/timeouts/caddyfile.go"
+    ]
+   },
+   {
+    "sha": "fcf088579decad6b2d8985a1a8a1dc232dec1f93",
+    "parent": "914350b829d015814af6e5a1b1ee8813d93ce674",
+    "q": "omit :0 port in auto-HTTPS redirect for fd/unix listeners",
+    "files": [
+     "modules/caddyhttp/autohttps.go"
+    ]
+   },
+   {
+    "sha": "914350b829d015814af6e5a1b1ee8813d93ce674",
+    "parent": "82db10d6d19d60db2c09f4ab9879dc3c89d9cb34",
+    "q": "detect minimal JSON bodies in static response",
+    "files": [
+     "modules/caddyhttp/staticresp.go"
+    ]
+   },
+   {
+    "sha": "5e0bbcce08fb2edf839aa3ecd4d49bf7f3b6a3f5",
+    "parent": "7ffbfcc010f0908dc53792e0e571f394a49752ae",
+    "q": "do not match malformed queries with an empty query matcher",
+    "files": [
+     "modules/caddyhttp/matchers.go"
+    ]
+   },
+   {
+    "sha": "63fe2f3ccfdd6c49650e3b7feb8528291bdd6023",
+    "parent": "fde88d7d62b976d93740e6b923df2733632c34f5",
+    "q": "use passive logger in countFailure",
+    "files": [
+     "modules/caddyhttp/reverseproxy/healthchecks.go"
+    ]
+   },
+   {
+    "sha": "fde88d7d62b976d93740e6b923df2733632c34f5",
+    "parent": "c06bc7e4850359b7e18350f8fee2a679b565b445",
+    "q": "avoid data race on err in buildStandardTLSConfig",
+    "files": [
+     "modules/caddytls/connpolicy.go"
+    ]
+   },
+   {
+    "sha": "c06bc7e4850359b7e18350f8fee2a679b565b445",
+    "parent": "9a1b098178416777363eab9d73a74e9af664f5ed",
+    "q": "skip Link header entries where > precedes <",
+    "files": [
+     "modules/caddyhttp/push/link.go"
+    ]
+   },
+   {
+    "sha": "9a1b098178416777363eab9d73a74e9af664f5ed",
+    "parent": "4c0e855641b1dfec534fbeb598c303a220b3a25f",
+    "q": "pool copy buffers in ResponseWriterWrapper.ReadFrom",
+    "files": [
+     "modules/caddyhttp/responsewriter.go"
+    ]
+   },
+   {
+    "sha": "4c0e855641b1dfec534fbeb598c303a220b3a25f",
+    "parent": "d9c996c2866ee178b8dd0fcf505fd7612efb6d84",
+    "q": "escape placeholder values in the redir html page",
+    "files": [
+     "caddyconfig/httpcaddyfile/builtins.go",
+     "modules/caddyhttp/staticresp.go"
+    ]
+   },
+   {
+    "sha": "d9c996c2866ee178b8dd0fcf505fd7612efb6d84",
+    "parent": "24cfdbe854919a2f83d9839f5ec0cd3c21baa457",
+    "q": "expose negotiated TLS curve as placeholder and log field",
+    "files": [
+     "modules/caddyhttp/app.go",
+     "modules/caddyhttp/marshalers.go",
+     "modules/caddyhttp/replacer.go"
+    ]
+   },
+   {
+    "sha": "24cfdbe854919a2f83d9839f5ec0cd3c21baa457",
+    "parent": "5df620acab656bc6061c7cdf464808ee2aeb0fb1",
+    "q": "Fix http3 unregistered network",
+    "files": [
+     "modules/caddyhttp/app.go"
+    ]
+   },
+   {
+    "sha": "5df620acab656bc6061c7cdf464808ee2aeb0fb1",
+    "parent": "b69c3b0be4159f53810e7ed3562f441bf4c88a6e",
+    "q": "skip globbing literal try_files paths",
+    "files": [
+     "modules/caddyhttp/fileserver/matcher.go"
+    ]
+   },
+   {
+    "sha": "b69c3b0be4159f53810e7ed3562f441bf4c88a6e",
+    "parent": "75f23a800ea0c81968e331bcfb016b303fd21229",
+    "q": "apply set_cookie filter when Go rejects the cookie value",
+    "files": [
+     "modules/logging/filters.go"
+    ]
+   },
+   {
+    "sha": "75f23a800ea0c81968e331bcfb016b303fd21229",
+    "parent": "2b4e8f708e8ad7072101992182f7bc6383bc89da",
+    "q": "parse bracketed IPv6 entries in client IP headers",
+    "files": [
+     "modules/caddyhttp/server.go"
+    ]
+   },
+   {
+    "sha": "2b4e8f708e8ad7072101992182f7bc6383bc89da",
+    "parent": "cf1b9374e481077f40e44e1464107ddb76e4113f",
+    "q": "forward ResponseWriter to fallback in query and header selection policies",
+    "files": [
+     "modules/caddyhttp/reverseproxy/selectionpolicies.go"
+    ]
+   },
+   {
+    "sha": "cf1b9374e481077f40e44e1464107ddb76e4113f",
+    "parent": "5d7ae8cad6598afddddab8fe68dcae058d67b0d6",
+    "q": "don't redirect scripts matched through directory index",
+    "files": [
+     "modules/caddyhttp/reverseproxy/fastcgi/caddyfile.go"
+    ]
+   },
+   {
+    "sha": "5d7ae8cad6598afddddab8fe68dcae058d67b0d6",
+    "parent": "6c1513f4e6b68d2c7561851bc8c4aeee76821611",
+    "q": "Track httpInclude recursion depth in request context",
+    "files": [
+     "modules/caddyhttp/templates/tplcontext.go"
+    ]
+   }
+  ]
+ },
+ "django": {
+  "url": "https://github.com/django/django",
+  "changes": [
+   {
+    "sha": "111c0b3e3219e12a39761665cc67803d34457619",
+    "parent": "f0c5318930dc1e3ec43fbba909c98e943210189c",
+    "q": "Refs  -- Removed MySQL's DatabaseFeatures.can_introspect_json_field.",
+    "files": [
+     "django/db/backends/mysql/features.py"
+    ]
+   },
+   {
+    "sha": "e93b008b14dcace4415d8a03e9a2004395ccb823",
+    "parent": "6b0452f386cb9109b113cfb6715fe33b45c3eec0",
+    "q": "Refs  -- Removed obsolete ValueRange restriction on PostgreSQL.",
+    "files": [
+     "django/db/backends/base/features.py",
+     "django/db/backends/base/operations.py",
+     "django/db/backends/postgresql/features.py"
+    ]
+   },
+   {
+    "sha": "15f641edbb3f1b056edcd8960e73e861bf4a7de0",
+    "parent": "6e3707479c5f0c324fddcf55b4072b35b5e7d444",
+    "q": "Fixed  -- Added `IS NULL` check to `__in` lookup with `None` and unhashable items.",
+    "files": [
+     "django/db/models/lookups.py"
+    ]
+   },
+   {
+    "sha": "27f4a03918208f8dcf6a5479cc3177e7576f6f2f",
+    "parent": "7045038d1c888baf7efa694770e04b04fbfbce6b",
+    "q": "Fixed  -- Fixed bound method paths in listurls.",
+    "files": [
+     "django/core/management/commands/listurls.py"
+    ]
+   },
+   {
+    "sha": "3744cfd4f41dbab5ff5f96ebe5f94478c42031eb",
+    "parent": "56b3b1bf02099ec86c6a4ef7ed17dd674689cedd",
+    "q": "Refs  -- Skipped some live server tests on Oracle RAC.",
+    "files": [
+     "django/db/backends/oracle/base.py",
+     "django/db/backends/oracle/features.py"
+    ]
+   },
+   {
+    "sha": "f608b2407eb85b6874ba1b80c7fd4967bfef8164",
+    "parent": "6fa1a5a554c0d6e0c643604d2125376d181eea7c",
+    "q": "Fixed , Refs  -- Preserved unrelated deferred SQL when removing unique_together.",
+    "files": [
+     "django/db/backends/base/schema.py"
+    ]
+   },
+   {
+    "sha": "6fa1a5a554c0d6e0c643604d2125376d181eea7c",
+    "parent": "27c5302811c4141416842c28ab675a35681187b4",
+    "q": "Fixed  -- Fixed timesince() and timeuntil() when the pivot falls in February of a leap year.",
+    "files": [
+     "django/utils/timesince.py"
+    ]
+   },
+   {
+    "sha": "ef0196228539ed15c84f3d84c0ce902839c83d33",
+    "parent": "de37857e23ad9852f0df343ffb38a69683fd0691",
+    "q": "Fixed  -- Added a depth argument to the naturaltime template filter.",
+    "files": [
+     "django/contrib/humanize/templatetags/humanize.py"
+    ]
+   },
+   {
+    "sha": "de37857e23ad9852f0df343ffb38a69683fd0691",
+    "parent": "e41329dc67c94a21290ba66f846ff12b0a2f958d",
+    "q": "Fixed  -- Made handling of NULL values in __in lookups consistent.",
+    "files": [
+     "django/db/models/lookups.py",
+     "django/db/models/sql/query.py"
+    ]
+   },
+   {
+    "sha": "1d2ebc1a6649140abc35c23ed390010f7fe76779",
+    "parent": "8eda4c0463aa3e8b530d45386f6def76d7041b4a",
+    "q": "Fixed  -- Handled a missing package in DJANGO_SETTINGS_MODULE.",
+    "files": [
+     "django/conf/__init__.py"
+    ]
+   },
+   {
+    "sha": "53155300b4967a7adff142b73b32add8ade44563",
+    "parent": "b8c210089282f3656b4b833cdefa77be4ec45e5b",
+    "q": "Fixed , Refs  -- Prevented the SQLite backend from creating directories for URI database names.",
+    "files": [
+     "django/db/backends/sqlite3/base.py"
+    ]
+   },
+   {
+    "sha": "6cd96370d22133618e6438ed5996785e8f42d95b",
+    "parent": "0b6188682a3bbf9dec8e7ca7764f8a63a753104b",
+    "q": "Fixed  -- Improved GEOSGeometry.tuple performance.",
+    "files": [
+     "django/contrib/gis/geos/collections.py",
+     "django/contrib/gis/geos/linestring.py",
+     "django/contrib/gis/geos/point.py",
+     "django/contrib/gis/geos/polygon.py"
+    ]
+   },
+   {
+    "sha": "0b6188682a3bbf9dec8e7ca7764f8a63a753104b",
+    "parent": "b99dedca4c55290cee5aeca27399a79b8476e59c",
+    "q": "Refs  -- Improved performance of GEOSCoordSeq.tuple.",
+    "files": [
+     "django/contrib/gis/geos/coordseq.py",
+     "django/contrib/gis/geos/prototypes/__init__.py",
+     "django/contrib/gis/geos/prototypes/coordseq.py"
+    ]
+   },
+   {
+    "sha": "06ab068c2e7f8d30f77f34f0d1359158a1920935",
+    "parent": "f10b8bdb493e9dddea3cd3ac52ddf6a32cf35a1b",
+    "q": "Fixed  -- Fixed handling of CSRF + non UTF-8 encodings.",
+    "files": [
+     "django/http/request.py"
+    ]
+   },
+   {
+    "sha": "f10b8bdb493e9dddea3cd3ac52ddf6a32cf35a1b",
+    "parent": "0d27781fae8fc6b2c2abdd859191559b184f6e68",
+    "q": "Fixed  -- Stopped resolving annotation names after relations.",
+    "files": [
+     "django/db/models/sql/query.py"
+    ]
+   },
+   {
+    "sha": "0d27781fae8fc6b2c2abdd859191559b184f6e68",
+    "parent": "775ec034c9592ac994cea2b80abdc8575cf2244f",
+    "q": "Refs  -- Prevented reusing the same alias in extra() and annotate().",
+    "files": [
+     "django/db/models/sql/query.py"
+    ]
+   },
+   {
+    "sha": "775ec034c9592ac994cea2b80abdc8575cf2244f",
+    "parent": "8c323bbc62fae0ed91d797aec01709fe58cf32ab",
+    "q": "Fixed  -- Deprecated QuerySet.extra(select, where, order_by).",
+    "files": [
+     "django/db/models/query.py",
+     "django/db/models/sql/compiler.py",
+     "django/db/models/sql/query.py",
+     "django/db/models/sql/where.py"
+    ]
+   },
+   {
+    "sha": "8d399eda7fb05662207728804aece75a31e37577",
+    "parent": "772fe0ac781c31cba6827337dcaeb7f08b7473b2",
+    "q": "Refs  -- Removed usage of extra(select) in forward many-to-many manager prefetch.",
+    "files": [
+     "django/db/models/fields/related_descriptors.py"
+    ]
+   },
+   {
+    "sha": "aee0a97dfd60d0d241d028cfb89d00355d726d9d",
+    "parent": "81cf005f834a2c3fecadd11797749894838f2570",
+    "q": "Fixed  -- Prevented attributed MediaAsset equality with strings.",
+    "files": [
+     "django/forms/widgets.py"
+    ]
+   },
+   {
+    "sha": "81cf005f834a2c3fecadd11797749894838f2570",
+    "parent": "88a5954e4f3f97e2c19accc14a58ac1d9b2d9dfa",
+    "q": "Fixed  -- Made ModelAdmin.get_deleted_objects() check delete permissions of unregistered models.",
+    "files": [
+     "django/contrib/admin/utils.py"
+    ]
+   },
+   {
+    "sha": "16a253bfbad6e5f0029264847e8c291707f0d52a",
+    "parent": "6016ff95f8e67cea25dd3161aeb895bc5eab19d7",
+    "q": "Fixed  -- Prevented serializing local classes in migrations.",
+    "files": [
+     "django/db/migrations/serializer.py"
+    ]
+   },
+   {
+    "sha": "2f9b2a6bb04f93e9226d9ebed80da19745049551",
+    "parent": "5af01c5de62d33bbe407e02ece4c8f8f2b7b5dde",
+    "q": "Fixed  -- Corrected FieldError for annotations masked by values().",
+    "files": [
+     "django/db/models/sql/query.py"
+    ]
+   },
+   {
+    "sha": "5af01c5de62d33bbe407e02ece4c8f8f2b7b5dde",
+    "parent": "6627fe5101667a292bc47f62f37edc49eb593207",
+    "q": "Fixed  -- Made async signal receivers run sequentially.",
+    "files": [
+     "django/dispatch/dispatcher.py"
+    ]
+   },
+   {
+    "sha": "2bf461858594c1f1248f8f67be8cee8eee9346cd",
+    "parent": "936ffb0bbeae533b8abbd8b8053b3c880e58f6a6",
+    "q": "Fixed  -- Returned HTTP 404 for date overflows in date-based views.",
+    "files": [
+     "django/views/generic/dates.py"
+    ]
+   },
+   {
+    "sha": "5b0c26e7f6165433e212b27939e6e7940e0eb471",
+    "parent": "405670ba21d21101b5402a15779241dbac9fec41",
+    "q": "Skipped test_unaccent_with_conforming_strings_off on PostgreSQL 19+.",
+    "files": [
+     "django/db/backends/postgresql/features.py"
+    ]
+   },
+   {
+    "sha": "1eb6104c5805d55fca4cd6cf9c715521934d45fc",
+    "parent": "c2ccd78ec0a9fe6fe897815db941e09a845a6e91",
+    "q": "Fixed CVE-2026-132092 -- Prevented SQL injection via Range and In lookups.",
+    "files": [
+     "django/db/models/lookups.py"
+    ]
+   },
+   {
+    "sha": "c2ccd78ec0a9fe6fe897815db941e09a845a6e91",
+    "parent": "83f15ad66da658d121f4d3beefc5f30ffdfd328a",
+    "q": "Fixed CVE-2026-132809 -- Fixed heap buffer overflow for 4GB+ WKB geometries.",
+    "files": [
+     "django/contrib/gis/gdal/prototypes/generation.py",
+     "django/contrib/gis/gdal/prototypes/geom.py"
+    ]
+   },
+   {
+    "sha": "83f15ad66da658d121f4d3beefc5f30ffdfd328a",
+    "parent": "3a88a554a0f45792e91e9338bbd01346af654b57",
+    "q": "Fixed CVE-2026-127929 -- Rejected reverse relations in ModelAdmin.lookup_allowed().",
+    "files": [
+     "django/contrib/admin/options.py"
+    ]
+   },
+   {
+    "sha": "3a88a554a0f45792e91e9338bbd01346af654b57",
+    "parent": "bc2ceaddafbedbb047c860805e63d855dc855051",
+    "q": "Fixed CVE-2026-119642 -- Handled the \"pk\" alias in ModelAdmin.lookup_allowed().",
+    "files": [
+     "django/contrib/admin/options.py"
+    ]
+   },
+   {
+    "sha": "bc2ceaddafbedbb047c860805e63d855dc855051",
+    "parent": "454f44fc8f52d0b925a7661b9809061f257eeac9",
+    "q": "Fixed CVE-2026-125673 -- Prevented cache poisoning via dot segments in request paths.",
+    "files": [
+     "django/http/request.py"
+    ]
+   },
+   {
+    "sha": "454f44fc8f52d0b925a7661b9809061f257eeac9",
+    "parent": "a3934abd4c0d43430efec34d6ae933794df2c2f5",
+    "q": "Fixed CVE-2026-115868 -- Escaped text which fits exactly in Truncator.chars.",
+    "files": [
+     "django/utils/text.py"
+    ]
+   },
+   {
+    "sha": "a3934abd4c0d43430efec34d6ae933794df2c2f5",
+    "parent": "84bc44fe170cc08106eda73f3a383a39c643d888",
+    "q": "Fixed CVE-2026-124827 -- Rejected non-default drivers when assigning data definitions to RasterField.",
+    "files": [
+     "django/contrib/gis/db/models/fields.py"
+    ]
+   },
+   {
+    "sha": "84bc44fe170cc08106eda73f3a383a39c643d888",
+    "parent": "b1508b3434325940436ff796fb43b5058a1d4a92",
+    "q": "Fixed  -- Preserved NULL when negating nullable boolean expressions.",
+    "files": [
+     "django/db/models/expressions.py"
+    ]
+   },
+   {
+    "sha": "ff838be9c38ca57a776b91c236084fac180c56d3",
+    "parent": "3a9325587d6029406462be7b1c7a1cea32d35e0a",
+    "q": "Fixed  -- Added compatibility for oracledb 26.0.0+.",
+    "files": [
+     "django/contrib/gis/db/backends/oracle/adapter.py"
+    ]
+   },
+   {
+    "sha": "3a9325587d6029406462be7b1c7a1cea32d35e0a",
+    "parent": "2f3b1ef1235c500019a1dc6de44cc15b1389fd53",
+    "q": "Fixed  -- Reverted \"Fixed  -- Added compatibility for oracledb 26.0.0+.\"",
+    "files": [
+     "django/db/backends/oracle/base.py"
+    ]
+   },
+   {
+    "sha": "2f3b1ef1235c500019a1dc6de44cc15b1389fd53",
+    "parent": "bd4799b422c5c0afd4f084d83040604c9da0c37b",
+    "q": "Reverted \"Fixed , Refs  -- Skipped deferred foreign keys in automatic admin changelist joins.\"",
+    "files": [
+     "django/contrib/admin/views/main.py"
+    ]
+   },
+   {
+    "sha": "bd4799b422c5c0afd4f084d83040604c9da0c37b",
+    "parent": "c2478276cf75bc1d3aff93358ef58f7fcf0907c1",
+    "q": "Fixed  -- Sorted removed models when detecting renamed models.",
+    "files": [
+     "django/db/migrations/autodetector.py"
+    ]
+   },
+   {
+    "sha": "c2478276cf75bc1d3aff93358ef58f7fcf0907c1",
+    "parent": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+    "q": "Reverted \"Fixed , Refs  -- Preserved ordering of sliced querysets in model formsets.\"",
+    "files": [
+     "django/forms/models.py"
+    ]
+   },
+   {
+    "sha": "c896b3e536e55ca6cf55515b236ba11cfda072b0",
+    "parent": "f0e7bd90884b5da0a7418f3c78d1fd309c905014",
+    "q": "Fixed , Refs CVE-2026-84429 -- Ignored unparsable media ranges in Accept headers.",
+    "files": [
+     "django/http/request.py"
+    ]
+   },
+   {
+    "sha": "f0e7bd90884b5da0a7418f3c78d1fd309c905014",
+    "parent": "07305982d35506750322ecbc54d3818df3aa5790",
+    "q": "Fixed , Refs  -- Preserved ordering of sliced querysets in model formsets.",
+    "files": [
+     "django/forms/models.py"
+    ]
+   },
+   {
+    "sha": "8afdd2bda1063a737bca7e3ecfa41bbbaf03c161",
+    "parent": "baa7a80973d32beaa90beed500bd91b17f7c3172",
+    "q": "Fixed , Refs  -- Skipped deferred foreign keys in automatic admin changelist joins.",
+    "files": [
+     "django/contrib/admin/views/main.py"
+    ]
+   },
+   {
+    "sha": "29d2c0ba4ec475d355f7a18a1a6ab47ddea4a7ca",
+    "parent": "bafcd3390d48a4cb7fb135948ec10f4fd421a303",
+    "q": "Fixed  -- Fixed crash when cloning combined queries ordered by unselected fields.",
+    "files": [
+     "django/db/models/sql/query.py"
+    ]
+   },
+   {
+    "sha": "bafcd3390d48a4cb7fb135948ec10f4fd421a303",
+    "parent": "1deaff32a95c3c031e503201fc23931292f25a64",
+    "q": "Fixed ,  -- Fixed raw block closing tag matching for comment and verbatim tags.",
+    "files": [
+     "django/template/base.py"
+    ]
+   },
+   {
+    "sha": "1deaff32a95c3c031e503201fc23931292f25a64",
+    "parent": "2ae04cbd4151d6e84a8a0d5ee63527120f215e33",
+    "q": "Fixed  -- Added compatibility with pylibmc 1.8.0.",
+    "files": [
+     "django/core/cache/backends/memcached.py"
+    ]
+   },
+   {
+    "sha": "10b25774fabaed05fd400968ba6a01b15318bdea",
+    "parent": "0eae0b2584ed1e13d696ae1a5d8016a5c2dc7149",
+    "q": "Fixed  -- Fixed crash when combining querysets with Meta.ordering referencing related fields.",
+    "files": [
+     "django/db/models/sql/compiler.py"
+    ]
+   },
+   {
+    "sha": "c67d872765e05ebd009fadf7de8d834b01bae9e4",
+    "parent": "03b95b8fbab990ebbe399a4676e4ad581fe9acfd",
+    "q": "Fixed  -- Raised DoesNotExist for missing non-nullable FKs with FETCH_PEERS.",
+    "files": [
+     "django/db/models/fields/related_descriptors.py"
+    ]
+   },
+   {
+    "sha": "9e2e5a31e2ef2e8673d3c2a38d2a391dbf42cf23",
+    "parent": "102c3c327d4974a58883b47a68f8d85da0be3648",
+    "q": "Fixed  -- Clarified QuerySet.contains() error for unset primary keys.",
+    "files": [
+     "django/db/models/query.py"
+    ]
+   },
+   {
+    "sha": "102c3c327d4974a58883b47a68f8d85da0be3648",
+    "parent": "d3954c981368eb4439be63f2f165d400f33bcd70",
+    "q": "Fixed  -- Enforced integer expiry times for file-based sessions.",
+    "files": [
+     "django/contrib/sessions/backends/file.py"
+    ]
+   },
+   {
+    "sha": "d3954c981368eb4439be63f2f165d400f33bcd70",
+    "parent": "29b7829d6a6ff553feabc99688504a61aa00de3f",
+    "q": "Fixed  -- Reraised RecursionError as ValueError for deeply nested GeoJSON.",
+    "files": [
+     "django/contrib/gis/gdal/geojson.py"
+    ]
+   },
+   {
+    "sha": "29b7829d6a6ff553feabc99688504a61aa00de3f",
+    "parent": "03158f2189346e35831586dfd0381e37eacb685d",
+    "q": "Fixed  -- Removed \"Delete?\" in admin TabularInline when deletion is not allowed.",
+    "files": [
+     "django/contrib/admin/helpers.py"
+    ]
+   },
+   {
+    "sha": "f24f38c6b2825f15628c07bf2892f1664eed9361",
+    "parent": "9102fd76e3af8f9b0aeffc724f17fa3690236138",
+    "q": "Refs  -- Moved GEOSGeometryBase._GEOS_CLASSES set up to a staticmethod.",
+    "files": [
+     "django/contrib/gis/geos/geometry.py"
+    ]
+   },
+   {
+    "sha": "c57c20ff4e8b98b21fa85029614f36c933830790",
+    "parent": "a868478f9e1c02e1b7ecbc06f1f5393d41ab1e9d",
+    "q": "Fixed  -- Fixed JSONL deserialization of Unicode line separators.",
+    "files": [
+     "django/core/serializers/jsonl.py"
+    ]
+   },
+   {
+    "sha": "a868478f9e1c02e1b7ecbc06f1f5393d41ab1e9d",
+    "parent": "b75b85e9ac025c30309dc7f80f39c448031898bd",
+    "q": "Refs ,  -- Used inspect.iscoroutinefunction() instead of deprecated asyncio alias.",
+    "files": [
+     "django/db/transaction.py"
+    ]
+   },
+   {
+    "sha": "a0f2e29e0a98ee14aa808ebe38ec5fb79c8af71f",
+    "parent": "2d89a635128e1fe91fb01ebd6ec2672ab1f2dd0a",
+    "q": "Fixed  -- Deprecated passing table names to createcachetable.",
+    "files": [
+     "django/core/management/commands/createcachetable.py"
+    ]
+   },
+   {
+    "sha": "2d89a635128e1fe91fb01ebd6ec2672ab1f2dd0a",
+    "parent": "5d6d1f051e0930537b8eda9760d05441d4279594",
+    "q": "Fixed  -- Added support for exception groups to technical 500 debug pages.",
+    "files": [
+     "django/views/debug.py"
+    ]
+   },
+   {
+    "sha": "5d6d1f051e0930537b8eda9760d05441d4279594",
+    "parent": "9600da0b98b98b00e310c66b964f259ad5932daa",
+    "q": "Fixed  -- Made models.E050 detect generic relations with database-level on_delete.",
+    "files": [
+     "django/db/models/base.py"
+    ]
+   },
+   {
+    "sha": "9425a85c90c2640f45e311fe2dd1f912553100d1",
+    "parent": "3f079b9d84a52bf0b04f5ede7125c898fa2a0bcf",
+    "q": "Fixed  -- Added comment documenting Field.template_name.",
+    "files": [
+     "django/forms/fields.py"
+    ]
+   },
+   {
+    "sha": "3f079b9d84a52bf0b04f5ede7125c898fa2a0bcf",
+    "parent": "2d50268e63b2ea6faeb69b8d39f36c6b5b57c645",
+    "q": "Fixed  -- Rejected firstof tags without arguments before \"as\".",
+    "files": [
+     "django/template/defaulttags.py"
+    ]
+   },
+   {
+    "sha": "2d50268e63b2ea6faeb69b8d39f36c6b5b57c645",
+    "parent": "6a8248f13fe7b51c4414eeaf3554a666464b2636",
+    "q": "Fixed  -- Allowed dots in fixture directory paths in loaddata.",
+    "files": [
+     "django/core/management/commands/loaddata.py"
+    ]
+   },
+   {
+    "sha": "a1f2b45ce5a327f42437bdb620a817839d0bd067",
+    "parent": "d9d05f104e3187bd42b4bc288234ef1523a2cc73",
+    "q": "Fixed  -- Added input_type to Textarea widget.",
+    "files": [
+     "django/forms/widgets.py"
+    ]
+   }
+  ]
+ },
+ "gin": {
+  "url": "https://github.com/gin-gonic/gin",
+  "changes": [
+   {
+    "sha": "151065a00ee345545a7017968d1eedcf3c4cd8dc",
+    "parent": "83c3daf63456e7c05774e27678c345cad2f11a8d",
+    "q": "prevent nil pointer panic in PostForm getters when Request is nil",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "83c3daf63456e7c05774e27678c345cad2f11a8d",
+    "parent": "f8b21b878c985ffba6fd48a99ccabb78acb0407d",
+    "q": "keep the DataFromReader headers map read-only (fixes",
+    "files": [
+     "render/reader.go"
+    ]
+   },
+   {
+    "sha": "f8b21b878c985ffba6fd48a99ccabb78acb0407d",
+    "parent": "4886642619ebd17d088cb456569f2f873bd9ed20",
+    "q": "avoid panic when validating nil pointers",
+    "files": [
+     "binding/default_validator.go"
+    ]
+   },
+   {
+    "sha": "4886642619ebd17d088cb456569f2f873bd9ed20",
+    "parent": "97b77598878866b4d89207ca1771f73760fbe7dd",
+    "q": "root the trailing-slash redirect after X-Forwarded-Prefix is sanitized",
+    "files": [
+     "gin.go"
+    ]
+   },
+   {
+    "sha": "97b77598878866b4d89207ca1771f73760fbe7dd",
+    "parent": "c9eae4dc40a2a87bbe8417620bde403fddc06d7a",
+    "q": "reject colon in BasicAuth username to prevent credential collision",
+    "files": [
+     "auth.go"
+    ]
+   },
+   {
+    "sha": "ff07c561cba12d3cfc7e879c43cc0fa38cd2b214",
+    "parent": "cd8bc830c1d1323f982ab311a7726d14a1f0817a",
+    "q": "apply SetSameSite to cookies without SameSite in SetCookieData",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "cd8bc830c1d1323f982ab311a7726d14a1f0817a",
+    "parent": "9bc6427b1f7eea77cf553b41d83deef627d2380f",
+    "q": "leave file fields unset for a file part with an empty filename",
+    "files": [
+     "binding/multipart_form_mapping.go"
+    ]
+   },
+   {
+    "sha": "9bc6427b1f7eea77cf553b41d83deef627d2380f",
+    "parent": "e8929ce165ce9d36e56f95d3ccd458369e7b40eb",
+    "q": "return 404 for directories with OnlyFilesFS values",
+    "files": [
+     "routergroup.go"
+    ]
+   },
+   {
+    "sha": "e8929ce165ce9d36e56f95d3ccd458369e7b40eb",
+    "parent": "04a1c26cc50a5d0c8528f44340e3425257c89d76",
+    "q": "report the real type in the plain binding error",
+    "files": [
+     "binding/plain.go"
+    ]
+   },
+   {
+    "sha": "23562e80d4a66b75890d1c44d09a1023bdab888c",
+    "parent": "294e5adb365873884c1327efa1435ea3f33af4f3",
+    "q": "read urlencoded body of QUERY requests",
+    "files": [
+     "binding/form.go",
+     "context.go"
+    ]
+   },
+   {
+    "sha": "294e5adb365873884c1327efa1435ea3f33af4f3",
+    "parent": "6d7c947802bbaf484a7cf86fcf4a538a223983f4",
+    "q": "trust forwarded scheme headers only from trusted proxies",
+    "files": [
+     "context.go",
+     "gin.go"
+    ]
+   },
+   {
+    "sha": "6d7c947802bbaf484a7cf86fcf4a538a223983f4",
+    "parent": "7fe565b4ab63d6214da4b1306ce9e4807ab39ae2",
+    "q": "stop infinite recursion on self-referencing structs",
+    "files": [
+     "binding/form_mapping.go"
+    ]
+   },
+   {
+    "sha": "7fe565b4ab63d6214da4b1306ce9e4807ab39ae2",
+    "parent": "66ab5aaabc5fcf839316dd4369d193b25e0f5e68",
+    "q": "select test mode automatically under go test",
+    "files": [
+     "mode.go"
+    ]
+   },
+   {
+    "sha": "66ab5aaabc5fcf839316dd4369d193b25e0f5e68",
+    "parent": "4e5ed1830a9f66edf4313d1f1547b5e7716b363f",
+    "q": "correctly escape non-BMP Unicode in AsciiJSON",
+    "files": [
+     "render/json.go"
+    ]
+   },
+   {
+    "sha": "4e5ed1830a9f66edf4313d1f1547b5e7716b363f",
+    "parent": "a798373ac8c23b8629ee8483cadb773c3a107032",
+    "q": "trust the host for IPv4-mapped trusted proxy addresses",
+    "files": [
+     "gin.go"
+    ]
+   },
+   {
+    "sha": "a798373ac8c23b8629ee8483cadb773c3a107032",
+    "parent": "9d45d27114a728a4dd537943ccefe4e887e0feb5",
+    "q": "encode spaces as %20 in FileAttachment filename*",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "9d45d27114a728a4dd537943ccefe4e887e0feb5",
+    "parent": "83123546436eb4e08aec32b80c1bc876cb5b4ff7",
+    "q": "skip empty value slices when binding to a string map",
+    "files": [
+     "binding/form_mapping.go"
+    ]
+   },
+   {
+    "sha": "83123546436eb4e08aec32b80c1bc876cb5b4ff7",
+    "parent": "e27261eb9b64a18ecdda209d1a356193f3b40334",
+    "q": "apply ReadHeaderTimeout in RunUnix",
+    "files": [
+     "gin.go"
+    ]
+   },
+   {
+    "sha": "e27261eb9b64a18ecdda209d1a356193f3b40334",
+    "parent": "2c62da15d19ec280f90c83f9820b0f6a099a48fa",
+    "q": "handle nil request body in ShouldBindBodyWith",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "2c62da15d19ec280f90c83f9820b0f6a099a48fa",
+    "parent": "21aa83ff4441af9b7342411a0daee6ce3d09d4a2",
+    "q": "copy SameSite mode in Copy()",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "21aa83ff4441af9b7342411a0daee6ce3d09d4a2",
+    "parent": "78e23777fec1b94abebc532c7738e2ad24041dcc",
+    "q": "apply collection defaults to pointer fields",
+    "files": [
+     "binding/form_mapping.go"
+    ]
+   },
+   {
+    "sha": "b50dc9bcd2c723ab6830edffc217b6075f01609b",
+    "parent": "75ac4e9518c13af62e367ab900c40875d61893a2",
+    "q": "build default log line without fmt.Sprintf",
+    "files": [
+     "logger.go"
+    ]
+   },
+   {
+    "sha": "13b886109a2d7d937f37eeae6b5e00e5849ef3fc",
+    "parent": "fb80bbdcf8d22f4e2fdc49adaae49ea2b58509f7",
+    "q": "validate struct tags in BSON binding",
+    "files": [
+     "binding/bson.go"
+    ]
+   },
+   {
+    "sha": "be25bc22a6b1ac7a4567a049627923f00004909d",
+    "parent": "ef44f50a32ee2c0a13d71281657147c0ae3bb4dd",
+    "q": "use io.WriteString for log output",
+    "files": [
+     "logger.go"
+    ]
+   },
+   {
+    "sha": "ea9fab99e01d55a5e4f8daacc0d11ccffaee0a15",
+    "parent": "e8f24969d59611428b03d02424b8f4bb55a1ef91",
+    "q": "grow skippedNodes when pooled capacity is stale",
+    "files": [
+     "tree.go"
+    ]
+   },
+   {
+    "sha": "e8f24969d59611428b03d02424b8f4bb55a1ef91",
+    "parent": "43fe48e8a0f44af783116cdb010725e6bb50255f",
+    "q": "include HTTP QUERY method in Any",
+    "files": [
+     "routergroup.go"
+    ]
+   },
+   {
+    "sha": "1bd0ecf2d3e08da37efa270bb7be20c1eddb0d68",
+    "parent": "3b08cd7235bd5ad2f055aa9e38135f111f6c5926",
+    "q": "load Keys under the mutex in Copy",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "3b08cd7235bd5ad2f055aa9e38135f111f6c5926",
+    "parent": "d8f2d588d7573b3438cfc95b7a47f9ec8966273c",
+    "q": "reset skipped-nodes stack on getValue entry to prevent slice overflow panic []",
+    "files": [
+     "tree.go"
+    ]
+   },
+   {
+    "sha": "d8f2d588d7573b3438cfc95b7a47f9ec8966273c",
+    "parent": "8ad9f9cbeab45887327608f393bb614187e06099",
+    "q": "add default ReadHeaderTimeout to http.Server in Run methods",
+    "files": [
+     "gin.go"
+    ]
+   },
+   {
+    "sha": "b1f77cf536154f67e3332fc5d0965b891be86606",
+    "parent": "05b14df992a31fe8ff567338bb6c934f1aa3872f",
+    "q": "add support for the HTTP QUERY method (RFC 10008)",
+    "files": [
+     "ginS/gins.go",
+     "routergroup.go"
+    ]
+   },
+   {
+    "sha": "5c6a15f8f9566612076bd209e623861bf92a6283",
+    "parent": "bc141b4dbf90d5bb5028fc68afe48782402bb2d4",
+    "q": "handle missing HTML renderer",
+    "files": [
+     "context.go",
+     "render/html.go"
+    ]
+   },
+   {
+    "sha": "2a1a14ff37a26ca6a76763ecc33727c23d9284e9",
+    "parent": "dcaa4296d111981ffb31ac3eba90bb63e1eb5ab9",
+    "q": "add QUERY method shortcut for RFC 10008",
+    "files": [
+     "routergroup.go"
+    ]
+   },
+   {
+    "sha": "d9307dbcbbe796a64d9e0ef23452da888dd7f904",
+    "parent": "da1e108614ecbbadfa5736b1b297b16121d23b9b",
+    "q": "skip chmod on pre-existing dirs in SaveUploadedFile",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "4a3eb31fb15b2a2d78b4bdbe0c31a2c564b1977a",
+    "parent": "293ad7edebb3ae30369288bd6416ca0d78474727",
+    "q": "record recovered panics in c.Errors",
+    "files": [
+     "recovery.go"
+    ]
+   },
+   {
+    "sha": "293ad7edebb3ae30369288bd6416ca0d78474727",
+    "parent": "2e4d4f38962a6f15ae496d59b294f307eef95429",
+    "q": "Copy() copies Errors and Accepted fields",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "d75fcd4c9ab260e5225de590f1f0f8c0e0e12d11",
+    "parent": "8d0468f72897652485933b845253386f9147a8bf",
+    "q": "panic on Hijack/CloseNotify when wrapper unsupported",
+    "files": [
+     "response_writer.go"
+    ]
+   },
+   {
+    "sha": "96ece6a14123923d00081320486042f568adef32",
+    "parent": "c79f5d466ee780c329663d5b599d40639b33cd93",
+    "q": "add Scheme() with proper reverse proxy support",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "c79f5d466ee780c329663d5b599d40639b33cd93",
+    "parent": "5f4f9643258dc2a65e684b63f12c8d543c936c67",
+    "q": "optimize error message concatenation in default_validator",
+    "files": [
+     "binding/default_validator.go"
+    ]
+   },
+   {
+    "sha": "052d1a79aafe3f04078a2716f8e77d4340308383",
+    "parent": "ff00c01e674259bff6ccaab02564362cd419096b",
+    "q": "add PDF renderer and tests",
+    "files": [
+     "context.go",
+     "render/render.go"
+    ]
+   },
+   {
+    "sha": "472d086af2acd924cb4b9d7be0525f7d790f69bc",
+    "parent": "fb2583442c4d9bccb75e6d26f1aa6e7c01950db6",
+    "q": "panic in findCaseInsensitivePathRec with RedirectFixedPath",
+    "files": [
+     "tree.go"
+    ]
+   },
+   {
+    "sha": "5c00df8afadd06cc5be530dde00fe6d9fa4a2e4a",
+    "parent": "db309081bc5c137b2aa15701ef53f7f19788da25",
+    "q": "write content length in Data.Render",
+    "files": [
+     "render/data.go"
+    ]
+   },
+   {
+    "sha": "488f8c3ffa579a8d19beb2bae95ff8ef36b3d53f",
+    "parent": "8e07d37c63e5536eb25f4af4c91eabeee4011fba",
+    "q": "replace magic numbers with named constants in bodyAllowedForStatus",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "e3118cc378d263454098924ebbde7e8d1dd2e904",
+    "parent": "cad29c5e3f50a9764edbfc4787825c6caabd8579",
+    "q": "for loop can be modernized using range over int",
+    "files": [
+     "binding/default_validator.go",
+     "binding/form_mapping.go",
+     "utils.go"
+    ]
+   },
+   {
+    "sha": "cad29c5e3f50a9764edbfc4787825c6caabd8579",
+    "parent": "d9e5cdf9c6f9c1643be6e081516469c71645d93d",
+    "q": "reduce allocations in findCaseInsensitivePath",
+    "files": [
+     "tree.go"
+    ]
+   },
+   {
+    "sha": "53410d2e07054369e0960fbe2eed97e1b9966f12",
+    "parent": "ac95fa6bbcf5ec102bc81fbbb70e8fccba90f0b1",
+    "q": "add GetError and GetErrorSlice methods for error retrieval",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "192ac89eefc1c30f7c97ae48a9ffb1c6f1c8c8bc",
+    "parent": "b2b489dbf4826c2c630717a77fd5e42774625410",
+    "q": "add support for encoding.UnmarshalText in uri/query binding",
+    "files": [
+     "binding/form_mapping.go"
+    ]
+   },
+   {
+    "sha": "9914178584e42458ff7d23891463a880f58c9d86",
+    "parent": "915e4c90d28ec4cffc6eb146e208ab5a65eac772",
+    "q": "ClientIP handling for multiple X-Forwarded-For header values",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "915e4c90d28ec4cffc6eb146e208ab5a65eac772",
+    "parent": "26c3a628655cad2388380cb8102d6ce7d4875f3b",
+    "q": "replace hardcoded localhost IPs with constants",
+    "files": [
+     "utils.go"
+    ]
+   },
+   {
+    "sha": "d1a15347b1e45a8ee816193d3578a93bfd73b70f",
+    "parent": "64a6ed9a41ab72076506bd590dc4b916ca4b66a5",
+    "q": "move util functions to utils.go",
+    "files": [
+     "context.go",
+     "tree.go",
+     "utils.go"
+    ]
+   },
+   {
+    "sha": "64a6ed9a41ab72076506bd590dc4b916ca4b66a5",
+    "parent": "19b877fa50cbbb9282763099fb177a1e5cc5c850",
+    "q": "optimize line reading in stack function",
+    "files": [
+     "recovery.go"
+    ]
+   },
+   {
+    "sha": "63dd3e60cab89c27fb66bce1423bd268d52abad1",
+    "parent": "c358d5656d0feb8b310d4ec379bccde46ccc8cc7",
+    "q": "suppress http.ErrAbortHandler in recover",
+    "files": [
+     "recovery.go"
+    ]
+   },
+   {
+    "sha": "771dcc6476d7bc6abb9ec0235ecefa4d38fe6fb0",
+    "parent": "52ecf029bd2e9b4d2652f96dd2b753f8bc6b6e95",
+    "q": "add option to use escaped path",
+    "files": [
+     "gin.go"
+    ]
+   },
+   {
+    "sha": "440eb14ab8ed503d4a31dfecc9946a90cd73b955",
+    "parent": "ecb3f7b5e2f3915bf1db240ed5eee572f8dbea36",
+    "q": "replace regex with custom functions in redirectTrailingSlash",
+    "files": [
+     "gin.go",
+     "path.go"
+    ]
+   },
+   {
+    "sha": "5fad976b372e381312f8de69f0969f1284d229d3",
+    "parent": "93ff771e6dbf10e432864b30f3719ac5c84a4d4a",
+    "q": "literal colon routes not working with engine.Handler()",
+    "files": [
+     "gin.go"
+    ]
+   },
+   {
+    "sha": "c3d5a28ed6d3849da820195b6774d212bcc038a9",
+    "parent": "acc55e049e33b401e810dbd8c0d6dcb6b3ba2b05",
+    "q": "close os.File in RunFd to prevent resource leak",
+    "files": [
+     "gin.go"
+    ]
+   },
+   {
+    "sha": "acc55e049e33b401e810dbd8c0d6dcb6b3ba2b05",
+    "parent": "0c0e99d2538609d38c757b0a32f708b4dcf424c9",
+    "q": "add Protocol Buffers support to content negotiation",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "2e22e5085960205fbb11c25776f6ea76b8053253",
+    "parent": "52f70cf18a61939ab25696fa335ecb8934512fb6",
+    "q": "optimize path parsing using strings.Count",
+    "files": [
+     "tree.go"
+    ]
+   },
+   {
+    "sha": "c0048f645ee945c4db30593afdea10123e2c30a6",
+    "parent": "38e765119241d990705169bedb5002a29ae0cbd1",
+    "q": "omit the return value names",
+    "files": [
+     "context.go"
+    ]
+   },
+   {
+    "sha": "c3d1092b3b48addf6f9cd00fe274ec3bd14650eb",
+    "parent": "9968c4bf9d5a99edc3eee2c068a4c9160ece8915",
+    "q": "improve empty slice/array handling in form binding",
+    "files": [
+     "binding/form_mapping.go"
+    ]
+   },
+   {
+    "sha": "39858a0859c914bd26948fa950477e11bd8d3823",
+    "parent": "ed150e72544949a96e7eb0b7d1151cf1907068fb",
+    "q": "use maps.Copy for cleaner map handling",
+    "files": [
+     "binding/form_mapping.go"
+    ]
+   }
+  ]
+ },
+ "requests": {
+  "url": "https://github.com/psf/requests",
+  "changes": [
+   {
+    "sha": "411597aec6a58dd07c89e27edfd3c092fc5a9cb8",
+    "parent": "0fca71bdcd141a5651a74a4863fe179926783896",
+    "q": "Fix mishandling of bytes file names in guess_filename",
+    "files": [
+     "src/requests/models.py",
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "6f66281a1d6326b1b9c4ac09ca30de0fc4e6ef43",
+    "parent": "6f205ff422bccd5e4c4fc0b64c5f3e7df5181db6",
+    "q": "Add hasattr checks for remaining protocol isinstance checks",
+    "files": [
+     "src/requests/_types.py",
+     "src/requests/models.py"
+    ]
+   },
+   {
+    "sha": "6f205ff422bccd5e4c4fc0b64c5f3e7df5181db6",
+    "parent": "661970d171d9c3e12e4c789c4768db647d8c4da0",
+    "q": "Fix `_encode_files` detection for `__getattr__`-based file wrappers",
+    "files": [
+     "src/requests/models.py"
+    ]
+   },
+   {
+    "sha": "1190afd14fca74292946d62c4c8169880a47ff67",
+    "parent": "e50e5945294f79ee9ab4ec69de24d14f9b26a7ae",
+    "q": "Add type annotation for `Request.hooks`",
+    "files": [
+     "src/requests/models.py"
+    ]
+   },
+   {
+    "sha": "e50e5945294f79ee9ab4ec69de24d14f9b26a7ae",
+    "parent": "3be097d450ee4ca8a2f9c1a3a58eb61ed19936b0",
+    "q": "Improve static typing of 3rd party imports",
+    "files": [
+     "src/requests/__init__.py",
+     "src/requests/compat.py",
+     "src/requests/help.py",
+     "src/requests/models.py"
+    ]
+   },
+   {
+    "sha": "84d10f0be83e8f6aeca8a05230c52216431c4d0b",
+    "parent": "b7b549b54571d03950b16afd2d01bc6ff0348224",
+    "q": "Move Request.headers back to Mapping",
+    "files": [
+     "src/requests/_types.py",
+     "src/requests/models.py"
+    ]
+   },
+   {
+    "sha": "e511bc72777a94c45d004e010c597925092e1efe",
+    "parent": "5691f596134c2feb121e595c77a0178921fcce61",
+    "q": "Fix mutability issues with headers input types",
+    "files": [
+     "src/requests/_types.py",
+     "src/requests/models.py",
+     "src/requests/sessions.py"
+    ]
+   },
+   {
+    "sha": "5691f596134c2feb121e595c77a0178921fcce61",
+    "parent": "2144213c307691710c9d665700860fc4993c3035",
+    "q": "Update JsonType containers to read-based collections",
+    "files": [
+     "src/requests/_types.py"
+    ]
+   },
+   {
+    "sha": "2144213c307691710c9d665700860fc4993c3035",
+    "parent": "6404f345e562d962abe6700a1c357ec1e7e18232",
+    "q": "Constrain Response.reason to str",
+    "files": [
+     "src/requests/models.py"
+    ]
+   },
+   {
+    "sha": "6404f345e562d962abe6700a1c357ec1e7e18232",
+    "parent": "0b401c76b6e80a4eecf3c690085b2553f6e261ca",
+    "q": "Fix `prepare_body` stream detection for `__getattr__`-based file wrappers",
+    "files": [
+     "src/requests/models.py"
+    ]
+   },
+   {
+    "sha": "86b378d3f60f828daa13ca50aa82e287ff7b66b4",
+    "parent": "a4f9a5999bdb9bf2d6e7c8aa973b28cacb17134f",
+    "q": "Align Session.get parameters with requests.get",
+    "files": [
+     "src/requests/sessions.py"
+    ]
+   },
+   {
+    "sha": "a4f9a5999bdb9bf2d6e7c8aa973b28cacb17134f",
+    "parent": "3816cfa1abd42dca21b9e837f26c59b246016aaf",
+    "q": "Port bpo-39057 to Requests",
+    "files": [
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "3816cfa1abd42dca21b9e837f26c59b246016aaf",
+    "parent": "b684dcb9bbf3aa557d1238e72062c4a29737dd1c",
+    "q": "Parameterize SupportsItems to handle Mapping key invariance",
+    "files": [
+     "src/requests/_types.py",
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "fd628095d7b9ddbf3e987d8a4bf0e6062768916f",
+    "parent": "e8d2c015eecda8273612dd4562425e00cd164ba5",
+    "q": "Preserve leading slashes in request path_url",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "d2f6bdecc835475c3cfbb83565ea879d7b2712ca",
+    "parent": "a044b020dea43230585126901684a0f30ec635a8",
+    "q": "Clarify decode_unicode behaviour in iter_{content,lines} docstrings",
+    "files": [
+     "src/requests/models.py"
+    ]
+   },
+   {
+    "sha": "a044b020dea43230585126901684a0f30ec635a8",
+    "parent": "16df2a09173b17a82d607c31a6826b7c5dd0fc57",
+    "q": "Move DigestAuth hash algorithms to use usedforsecurity=False",
+    "files": [
+     "src/requests/auth.py"
+    ]
+   },
+   {
+    "sha": "ef439eb779c1eba7cbdeeeb302b11e1e061b4b7d",
+    "parent": "cbce031327be4f1b4b5fd041ff4dcaa8efa2ce53",
+    "q": "Prevent Response self-reference in redirect history",
+    "files": [
+     "src/requests/sessions.py"
+    ]
+   },
+   {
+    "sha": "f0198e6dfc431a2293dc16e1b1e8fcddc910a7f3",
+    "parent": "bc7dd0fc4d56e808bcdd85ac2d797b3107c89259",
+    "q": "Fix malformed value parsing for Content-Type",
+    "files": [
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "bc7dd0fc4d56e808bcdd85ac2d797b3107c89259",
+    "parent": "4443b1a847b190010c2972a658924b98b5db6360",
+    "q": "Fix cosmetic header validity parsing regex",
+    "files": [
+     "src/requests/_internal_utils.py"
+    ]
+   },
+   {
+    "sha": "e331a288f369973f5de0ec8901c94cae4fa87286",
+    "parent": "753fd08c5eacce0aa0df73fe47e49525c67e0a29",
+    "q": "Remove unused extraction call",
+    "files": [
+     "src/requests/adapters.py",
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "b2a1d33f571518ca9a6148e7da787cc5827f897a",
+    "parent": "392b01f26e1cca4a2ada1539a6ae1a1b607ec33a",
+    "q": "Increase chardet upper limit to 8",
+    "files": [
+     "src/requests/__init__.py"
+    ]
+   },
+   {
+    "sha": "4bd79e397304d46dfccd76f36c07f66c0295ff82",
+    "parent": "da9113c0466850a425e554630a732ec1f7d045fc",
+    "q": "Increase chardet upper limit to 7",
+    "files": [
+     "src/requests/__init__.py"
+    ]
+   },
+   {
+    "sha": "5f338446f9eabd956e7e132668f330d9de4fc368",
+    "parent": "47914226c2968802f2cdee3f6f0f6e06e4472f64",
+    "q": "Update docstring for Session.verify to include string support",
+    "files": [
+     "src/requests/sessions.py"
+    ]
+   },
+   {
+    "sha": "47914226c2968802f2cdee3f6f0f6e06e4472f64",
+    "parent": "1b40fdd004bfc8ba5301bcf8a6908264e9b6b877",
+    "q": "Fix empty netrc entry usage",
+    "files": [
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "0c2bbe73982a70623fb81bf16b2507ea0ca80b99",
+    "parent": "32e26af3afafb50930e64765ee37be18774d481c",
+    "q": "Drop support for Python 3.9",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "cb2c800518423e0042789ab09f8f6e719428a444",
+    "parent": "a389aaad453ac4c0b9f8af4a72429de164810654",
+    "q": "Migrate build system to PEP 517",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "2edca11103c1c27dd8b572dab544b7f48cf3b446",
+    "parent": "fec96cd5976ad763e45bac9a033d62cca1877a00",
+    "q": "Add support for Python 3.14 and drop support for Python 3.8",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "90fee0876aea97c639b3bf698d83a12876d2f160",
+    "parent": "8ff173b186f135670879db9fbe1e68a6b5209c89",
+    "q": "Revert caching a default SSLContext",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "5b4b64c3467fd7a3c03f91ee641aaa348b6bed3b",
+    "parent": "7bc45877a86192af77645e156eb3744f95b47dae",
+    "q": "Add more tests to prevent regression of CVE 2024 47081",
+    "files": [
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "96ba401c1296ab1dda74a2365ef36d88f7d144ef",
+    "parent": "7341690e842a23cf18ded0abd9229765fa88c4e2",
+    "q": "Only use hostname to do netrc lookup instead of netloc",
+    "files": [
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "f519bbae3346b4bf0ff866e0659b7efbcf016eb1",
+    "parent": "314e7c9c701ddbeb6c26ae357a132045709d47f1",
+    "q": "add trove classifier for 3.13",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "314e7c9c701ddbeb6c26ae357a132045709d47f1",
+    "parent": "92f10cec5b3223e90c186b7a04306564cde050dc",
+    "q": "upgrade to pytest-httpbin 2.1.0 final",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "92f10cec5b3223e90c186b7a04306564cde050dc",
+    "parent": "83e67c448567cb78490e709925cc335567f656dd",
+    "q": "upgrade to pytest-httpbin 2.1.0rc1",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "15e1f17bb6f3f978787dd23da0268388148bc3d5",
+    "parent": "0e322af87745eff34caffe4df68456ebc20d9068",
+    "q": "remove setuptools test command",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "e18879932287c2bf4bcee4ddf6ccb8a69b6fc656",
+    "parent": "145b5399486b56e00250204f033441f3fdf2f3c9",
+    "q": "Don't create default SSLContext if ssl module isn't present",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "b1d73ddb509a3a2d3e10744e85f9cdebdbde90f0",
+    "parent": "6badbac6e0d6b5a53872f26401761ad37a9002b8",
+    "q": "Don't use default SSLContext with custom poolmanager kwargs",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "a62a2d35d918baa8e793f7aa4fb41527644dfca5",
+    "parent": "88dce9d854797c05d0ff296b70e0430535ef8aaf",
+    "q": "Allow for overriding of specific pool key params",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "aa1461b68aa73e2f6ec0e78c8853b635c76fd099",
+    "parent": "970e8cec988421bd43da57350723b05c8ce8dc7e",
+    "q": "Move _get_connection to get_connection_with_tls_context",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "9a40d1277807f0a4f26c9a37eea8ec90faa8aadc",
+    "parent": "0c030f78d24f29a459dbf39b28b4cc765e2153d7",
+    "q": "Avoid reloading root certificates to improve concurrent performance",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "555b870eb19d497ddb67042645420083ec8efb02",
+    "parent": "d6dded3f00afcf56a7e866cb0732799045301eb0",
+    "q": "Allow character detection dependencies to be optional in post-packaging steps",
+    "files": [
+     "src/requests/__init__.py",
+     "src/requests/compat.py",
+     "src/requests/models.py",
+     "src/requests/packages.py"
+    ]
+   },
+   {
+    "sha": "e45b428960ff3927812fc9b555e2ac627ba95769",
+    "parent": "2a438c27b5a5828c8ea0dc958112eecffca70b12",
+    "q": "Add rfc9110 HTTP status code names",
+    "files": [
+     "src/requests/status_codes.py"
+    ]
+   },
+   {
+    "sha": "13d892bdbe9a2aa374959a166e8067c35253705d",
+    "parent": "1604e20fc87ce212cf3a02474a6d7509b640cbbb",
+    "q": "Additional should_bypass_proxies function test cases",
+    "files": [
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "1604e20fc87ce212cf3a02474a6d7509b640cbbb",
+    "parent": "eeafb6ab3a54ab01cbf864d452ea30f5fdb67ce8",
+    "q": "Fix the proxy_bypass_registry function all returning true in some cases.",
+    "files": [
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "a94e9b5308ffcc3d2913ab873e9810a6601a67da",
+    "parent": "a58d7f2ffb4d00b46dca2d70a3932a0b37e22fac",
+    "q": "Add local TLS server",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "c0813a2d910ea6b4f8438b91d315b8d181302356",
+    "parent": "eea3bbf9ac635f465ee6c9903dc57c677952dafd",
+    "q": "Use TLS settings in selecting connection pool",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "60389df6d69ce833164696dcf36cbb43336d3426",
+    "parent": "7a13c041dbef42f9f3feb14110f02626f6892e9a",
+    "q": "Trim excess leading path separators",
+    "files": [
+     "src/requests/adapters.py"
+    ]
+   },
+   {
+    "sha": "58cea7a7282999adafdc19a4e82e2d09207ab568",
+    "parent": "9439fad03848d882f68710fdb3d69eaf02ef21ca",
+    "q": "Drop support for CPython 3.7",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "3ff3ff21dd45957c9e143cd500291959bb15f690",
+    "parent": "96b22fa18c00831656ee4b286bf1c9062459b00a",
+    "q": "Fix  - JSONDecodeError are not deserializable",
+    "files": [
+     "src/requests/exceptions.py"
+    ]
+   },
+   {
+    "sha": "3fd309a5c14e4cfbd96bea6c8e71b4958fe090bb",
+    "parent": "f6707042d8b18d2a3737380bf58ff020872fb07b",
+    "q": "Enhance `super_len` to count encoded bytes for str",
+    "files": [
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "b37878d3407995e41fd3c160fd04d5d0afda1130",
+    "parent": "0b4d494192de489701d3a2e32acef8fb5d3f042e",
+    "q": "Too early definition added to 425 status code type",
+    "files": [
+     "src/requests/status_codes.py"
+    ]
+   },
+   {
+    "sha": "c32b046243dcbf0dceb952da1317261109ac45c4",
+    "parent": "839a8edec37c81a18ac8332cfbd44f44e1ae6206",
+    "q": "Fix missing space in error message",
+    "files": [
+     "src/requests/utils.py"
+    ]
+   },
+   {
+    "sha": "e9b1217cff710307e5de9fb8ce2fc21eb79acec3",
+    "parent": "ad761abcdd2f1b5e4fcba549676b2ea52bd325cd",
+    "q": "added handling for chardet and charset_normalizer imports",
+    "files": [
+     "src/requests/packages.py"
+    ]
+   },
+   {
+    "sha": "ad761abcdd2f1b5e4fcba549676b2ea52bd325cd",
+    "parent": "839a8edec37c81a18ac8332cfbd44f44e1ae6206",
+    "q": "every chardet package maps to requests.packages.chardet.* package respectively",
+    "files": [
+     "src/requests/packages.py"
+    ]
+   },
+   {
+    "sha": "12862617df7391a87f30d5bc30fffbcfd8fa3761",
+    "parent": "881281250f74549f560408e5546d95a8cd73ce28",
+    "q": "Update models.Response.json docstring clearer",
+    "files": [
+     "src/requests/models.py"
+    ]
+   },
+   {
+    "sha": "d63e94f552ebf77ccf45d97e5863ac46500fa2c7",
+    "parent": "e9fa2e2da3076e4f55f18b3f4a169c7b3916b272",
+    "q": "Move to src directory",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "e9fa2e2da3076e4f55f18b3f4a169c7b3916b272",
+    "parent": "678fca84238e311ffba758d90879d4b870030498",
+    "q": "Add 3.12 classifier and tox configuration",
+    "files": [
+     "setup.py"
+    ]
+   },
+   {
+    "sha": "dfe46c1b7f55c9377caecba2119be14d3cce74e5",
+    "parent": "2ecdb685619340735fa85d253c4779029957246f",
+    "q": "prefer dictionary comphrension to loop",
+    "files": [
+     "requests/utils.py"
+    ]
+   },
+   {
+    "sha": "2ecdb685619340735fa85d253c4779029957246f",
+    "parent": "fecf3dc472ddc78e20e96ea0b18e1589110c1d5e",
+    "q": "Update reference to \"cookielib\" to \"cookiejar\" in documentation",
+    "files": [
+     "requests/cookies.py"
+    ]
+   },
+   {
+    "sha": "fecf3dc472ddc78e20e96ea0b18e1589110c1d5e",
+    "parent": "cdbc2e271529f467b278b2760f12ee0b5d6930d3",
+    "q": "add docstring parameter `hooks`",
+    "files": [
+     "requests/sessions.py"
+    ]
+   },
+   {
+    "sha": "26bea1e498d6e234fbc9ce8e07c0389bac73810b",
+    "parent": "7f694b79e114c06fac5ec06019cada5a61e5570f",
+    "q": "Use urllib3 native chunking ability",
+    "files": [
+     "requests/adapters.py"
+    ]
+   }
+  ]
+ },
+ "tokio": {
+  "url": "https://github.com/tokio-rs/tokio",
+  "changes": [
+   {
+    "sha": "a5f315c9d0f1b2ab1e382e5db2bcfbf680f964b7",
+    "parent": "2fff9ae13531ff1bfa39f7f63e76f79059f0d12c",
+    "q": "fix a memory leak in the mpsc list loom test",
+    "files": [
+     "tokio/src/sync/mpsc/list.rs"
+    ]
+   },
+   {
+    "sha": "a5ea1932ebde1137d4de17de009718659f39a418",
+    "parent": "386530c7b764df6e8524b9bb01387e59e4d76f39",
+    "q": "remove redundant UnsafeCell around ScheduledIo::linked_list_pointers",
+    "files": [
+     "tokio/src/runtime/io/registration_set.rs",
+     "tokio/src/runtime/io/scheduled_io.rs"
+    ]
+   },
+   {
+    "sha": "c7f82858a4200b5d401b3d4793ce7d0022cc13a8",
+    "parent": "07717f4bdbb6c72ed608ca8d5417869ebcea0033",
+    "q": "io-uring: reduce default ring size to 64",
+    "files": [
+     "tokio/src/runtime/io/driver/uring.rs"
+    ]
+   },
+   {
+    "sha": "07717f4bdbb6c72ed608ca8d5417869ebcea0033",
+    "parent": "96a844a2f519b94690bba31e7f7d526339e3933f",
+    "q": "use static RawWakerVTable for UnparkThread wakers",
+    "files": [
+     "tokio/src/runtime/park.rs"
+    ]
+   },
+   {
+    "sha": "6b17131e068c2e15417c54f0341182e871833771",
+    "parent": "340bbc3b8452441dcbde3b284a30cc55497760e7",
+    "q": "drop broadcast values outside mutexes",
+    "files": [
+     "tokio/src/sync/broadcast.rs"
+    ]
+   },
+   {
+    "sha": "340bbc3b8452441dcbde3b284a30cc55497760e7",
+    "parent": "30ef888e9148c8c617eb9c5374c0b1689c77520a",
+    "q": "avoid LogHistogram truncation underflow",
+    "files": [
+     "tokio/src/runtime/metrics/histogram/h2_histogram.rs"
+    ]
+   },
+   {
+    "sha": "30ef888e9148c8c617eb9c5374c0b1689c77520a",
+    "parent": "56870c47f9a64d43f12a95ec7b8c873c4427107d",
+    "q": "don't read again after EOF in `copy_buf`",
+    "files": [
+     "tokio/src/io/util/copy_buf.rs"
+    ]
+   },
+   {
+    "sha": "56870c47f9a64d43f12a95ec7b8c873c4427107d",
+    "parent": "cfb0c819a69a2370ad60c94263ed737c141170d0",
+    "q": "reset ReadDir state after JoinError",
+    "files": [
+     "tokio/src/fs/mocks.rs",
+     "tokio/src/fs/read_dir.rs"
+    ]
+   },
+   {
+    "sha": "cfb0c819a69a2370ad60c94263ed737c141170d0",
+    "parent": "802129b1f04fa2088c638b324082cd1f49771a0e",
+    "q": "avoid sharing CURRENT_PARKER while in use",
+    "files": [
+     "tokio/src/runtime/park.rs"
+    ]
+   },
+   {
+    "sha": "5b726c6fd0b058af3664fbbfd5fa20a75ebb73be",
+    "parent": "1aa0232aa3d476e65c2de473a59912fdce2a6b83",
+    "q": "document `reserve_many` above `max_capacity`",
+    "files": [
+     "tokio/src/sync/mpsc/bounded.rs"
+    ]
+   },
+   {
+    "sha": "f82bf4c59ef270b0ffcce1cca9d9abc32d6ef705",
+    "parent": "96ae4ffcfcef1d509c8e62fab050b0ce81a7bb07",
+    "q": "restore permits when close races a re-poll",
+    "files": [
+     "tokio/src/sync/batch_semaphore.rs"
+    ]
+   },
+   {
+    "sha": "96ae4ffcfcef1d509c8e62fab050b0ce81a7bb07",
+    "parent": "f23647ac4e292cd61ed7217981cab39e6c0f01d8",
+    "q": "keep write readiness after large partial writes",
+    "files": [
+     "tokio/src/io/poll_evented.rs"
+    ]
+   },
+   {
+    "sha": "f23647ac4e292cd61ed7217981cab39e6c0f01d8",
+    "parent": "a95a955e629e75888ef66353b5cfb005a43ce3cf",
+    "q": "keep readiness after capped reads",
+    "files": [
+     "tokio/src/io/poll_evented.rs"
+    ]
+   },
+   {
+    "sha": "8297f034929e399a0586d3d0b470d1d7940c950d",
+    "parent": "832c0a2f12d9652eea205ea2364f9d73b0866387",
+    "q": "reset BufWriter seek_state on flush or pre-seek error",
+    "files": [
+     "tokio/src/io/util/buf_writer.rs"
+    ]
+   },
+   {
+    "sha": "832c0a2f12d9652eea205ea2364f9d73b0866387",
+    "parent": "3d1770bf5c134d7fd6b1b3a9086741969042ad7c",
+    "q": "treat ERROR_COMMITMENT_LIMIT as temporary",
+    "files": [
+     "tokio/src/runtime/blocking/pool.rs"
+    ]
+   },
+   {
+    "sha": "3d1770bf5c134d7fd6b1b3a9086741969042ad7c",
+    "parent": "cbf76887db386ff86e0d681929adf9d0c9d2fc64",
+    "q": "wake deferred tasks on unwind instead of storing them",
+    "files": [
+     "tokio/src/runtime/scheduler/current_thread/mod.rs",
+     "tokio/src/runtime/scheduler/defer.rs"
+    ]
+   },
+   {
+    "sha": "cbf76887db386ff86e0d681929adf9d0c9d2fc64",
+    "parent": "a9de1a9742b474712f43d5737c00b7cd3e09c14c",
+    "q": "preserve deferred wakes when a current-thread poll hook panics",
+    "files": [
+     "tokio/src/runtime/scheduler/current_thread/mod.rs",
+     "tokio/src/runtime/scheduler/defer.rs"
+    ]
+   },
+   {
+    "sha": "a9de1a9742b474712f43d5737c00b7cd3e09c14c",
+    "parent": "4c75c0fdcfdb9ab6b70e2f5aac9d5c2c4d2c9bcc",
+    "q": "don't clear readiness after a short read on pipes",
+    "files": [
+     "tokio/src/io/poll_evented.rs",
+     "tokio/src/net/unix/pipe.rs",
+     "tokio/src/process/unix/mod.rs"
+    ]
+   },
+   {
+    "sha": "4c75c0fdcfdb9ab6b70e2f5aac9d5c2c4d2c9bcc",
+    "parent": "62d3589d4df1e19511e1eea9c6927945a0f7c1f5",
+    "q": "handle transient windows thread spawn errors",
+    "files": [
+     "tokio/src/runtime/blocking/pool.rs"
+    ]
+   },
+   {
+    "sha": "62d3589d4df1e19511e1eea9c6927945a0f7c1f5",
+    "parent": "f285e0215ffe334fe135fdfa0ed757a364de9ba6",
+    "q": "io-uring: catch panics in finished operations",
+    "files": [
+     "tokio/src/runtime/io/driver/uring.rs"
+    ]
+   },
+   {
+    "sha": "1aa0232aa3d476e65c2de473a59912fdce2a6b83",
+    "parent": "dd77de25ced8055364479293555b3f9d306463b9",
+    "q": "don't shadow a caller's `BRANCHES` in `select!`",
+    "files": [
+     "tokio/src/macros/select.rs"
+    ]
+   },
+   {
+    "sha": "dd77de25ced8055364479293555b3f9d306463b9",
+    "parent": "d527a07a3d81400de0cb88b3692bc311849c9879",
+    "q": "avoid `split_to` in `LinesCodec::decode`",
+    "files": [
+     "tokio-util/src/codec/lines_codec.rs"
+    ]
+   },
+   {
+    "sha": "d527a07a3d81400de0cb88b3692bc311849c9879",
+    "parent": "5223c5396fdd8a143e8c78a9db5e02335b36d1f5",
+    "q": "cancel timeout when the stream ends",
+    "files": [
+     "tokio-stream/src/stream_ext/timeout.rs",
+     "tokio-stream/src/stream_ext/timeout_repeating.rs"
+    ]
+   },
+   {
+    "sha": "5223c5396fdd8a143e8c78a9db5e02335b36d1f5",
+    "parent": "fa8b7c551ec497305078efe07a7a69835004e1b3",
+    "q": "fix dead `SinkExt::send` doc links",
+    "files": [
+     "tokio-util/src/codec/framed.rs",
+     "tokio-util/src/codec/framed_write.rs"
+    ]
+   },
+   {
+    "sha": "fa8b7c551ec497305078efe07a7a69835004e1b3",
+    "parent": "78acf807505db99cf405a6df0f65163f9fbbb5a2",
+    "q": "hide deprecated `AsyncFd` constructors from docs",
+    "files": [
+     "tokio/src/io/async_fd.rs"
+    ]
+   },
+   {
+    "sha": "78acf807505db99cf405a6df0f65163f9fbbb5a2",
+    "parent": "5215cd5653846f36a767c8a8e3da9801a5fc750a",
+    "q": "ignore lock poisoning in `split`",
+    "files": [
+     "tokio/src/io/split.rs",
+     "tokio/src/loom/mocked.rs",
+     "tokio/src/loom/std/mutex.rs",
+     "tokio/src/loom/std/parking_lot.rs"
+    ]
+   },
+   {
+    "sha": "5215cd5653846f36a767c8a8e3da9801a5fc750a",
+    "parent": "5f61ca6113080d528376837fd228ad4b6d84c7ec",
+    "q": "document `watch::Receiver::mark_changed` on close",
+    "files": [
+     "tokio/src/sync/watch.rs"
+    ]
+   },
+   {
+    "sha": "5f61ca6113080d528376837fd228ad4b6d84c7ec",
+    "parent": "5fb19a83dcd29e63fbd1c185c3a478607b67bd67",
+    "q": "register waiters before each notify_one run",
+    "files": [
+     "benches/sync_notify.rs"
+    ]
+   },
+   {
+    "sha": "cd3089e91e79332cf1764a5eed8aada9354dce42",
+    "parent": "11ba995b098fd18cc9e0995ac31514a08c8bc63f",
+    "q": "deprecate simplex in favor of tokio-util",
+    "files": [
+     "tokio/src/io/mod.rs",
+     "tokio/src/io/util/mem.rs",
+     "tokio/src/io/util/mod.rs"
+    ]
+   },
+   {
+    "sha": "2754012aafd0b9c884a2be84f4d579e32abcd161",
+    "parent": "6923ca27ff23e60487150e18d574bae99fe7dd1e",
+    "q": "close the pipe when pipe::Sender is shut down",
+    "files": [
+     "tokio/src/net/unix/pipe.rs"
+    ]
+   },
+   {
+    "sha": "6923ca27ff23e60487150e18d574bae99fe7dd1e",
+    "parent": "664b1d866772c69aa8358a0fe9059919c70bbf22",
+    "q": "rename `task_id` to `owner_id` in `remove`",
+    "files": [
+     "tokio/src/runtime/task/list.rs"
+    ]
+   },
+   {
+    "sha": "664b1d866772c69aa8358a0fe9059919c70bbf22",
+    "parent": "9157d83a31e67fdb792baea1a90f75ec85cfb703",
+    "q": "document that `connect`/`accept` does not enable `TCP_NODELAY`",
+    "files": [
+     "tokio/src/net/tcp/listener.rs",
+     "tokio/src/net/tcp/stream.rs"
+    ]
+   },
+   {
+    "sha": "9157d83a31e67fdb792baea1a90f75ec85cfb703",
+    "parent": "05cf4fcd1994c60bb983bdf2e503a56b34ce9ac6",
+    "q": "list select!, join!, and try_join! under the macros feature",
+    "files": [
+     "tokio/src/lib.rs"
+    ]
+   },
+   {
+    "sha": "05cf4fcd1994c60bb983bdf2e503a56b34ce9ac6",
+    "parent": "df1936e4a260e20f53e0fec90904e1f96f417e9c",
+    "q": "document worker thread build errors",
+    "files": [
+     "tokio/src/runtime/builder.rs"
+    ]
+   },
+   {
+    "sha": "d4fd6e74932292b5d139a668ebe22dacef0d6b5f",
+    "parent": "d47b174281692db504341e52ddd4b13ad3a25776",
+    "q": "clarify which threads run Builder thread lifecycle hooks",
+    "files": [
+     "tokio/src/runtime/builder.rs"
+    ]
+   },
+   {
+    "sha": "d47b174281692db504341e52ddd4b13ad3a25776",
+    "parent": "f0ca88f57a880db215b71870ac7e488f52c27967",
+    "q": "restore permits when close races a re-poll",
+    "files": [
+     "tokio/src/sync/batch_semaphore.rs"
+    ]
+   },
+   {
+    "sha": "f0ca88f57a880db215b71870ac7e488f52c27967",
+    "parent": "d74652fd46004bc4e071f925a68837cf1e1b8f65",
+    "q": "keep write readiness after large partial writes",
+    "files": [
+     "tokio/src/io/poll_evented.rs"
+    ]
+   },
+   {
+    "sha": "d74652fd46004bc4e071f925a68837cf1e1b8f65",
+    "parent": "bad86eabe882835dcf0eaf25c2d7ff688843fba6",
+    "q": "keep readiness after capped reads",
+    "files": [
+     "tokio/src/io/poll_evented.rs"
+    ]
+   },
+   {
+    "sha": "bad86eabe882835dcf0eaf25c2d7ff688843fba6",
+    "parent": "e71e6b529b9f864877c0d9f1d717985ee29f9c26",
+    "q": "count accepted unbounded channel sends",
+    "files": [
+     "tokio/src/sync/mpsc/chan.rs"
+    ]
+   },
+   {
+    "sha": "5b0cb4c19ec110700f237e876b39927be340f8cb",
+    "parent": "61834dbb242e6d5d523e4235abb6cc1f9933ff29",
+    "q": "use windows-bindgen for Windows API bindings",
+    "files": [
+     "tokio/src/lib.rs",
+     "tokio/src/net/windows/named_pipe.rs",
+     "tokio/src/process/windows.rs",
+     "tokio/src/signal/windows/sys.rs"
+    ]
+   },
+   {
+    "sha": "61834dbb242e6d5d523e4235abb6cc1f9933ff29",
+    "parent": "5260a867f6643c363e04ff82e6d6a7d8c6f226fd",
+    "q": "use Notify for Barrier",
+    "files": [
+     "tokio/src/sync/barrier.rs"
+    ]
+   },
+   {
+    "sha": "5260a867f6643c363e04ff82e6d6a7d8c6f226fd",
+    "parent": "2e9df8185dd86b0bf52020270e08584108b30729",
+    "q": "avoid false sharing in unbounded mpsc send/reserve `max_capacity` read",
+    "files": [
+     "tokio/src/sync/mpsc/bounded.rs"
+    ]
+   },
+   {
+    "sha": "2e9df8185dd86b0bf52020270e08584108b30729",
+    "parent": "2a160369c9fddf4e6eabc87ed3ea3eab12ee4ff6",
+    "q": "do not leave a task queued when a sharded blocking spawn fails",
+    "files": [
+     "tokio/src/runtime/blocking/pool.rs",
+     "tokio/src/runtime/blocking/sharded.rs",
+     "tokio/src/runtime/task/mod.rs"
+    ]
+   },
+   {
+    "sha": "277f98439b816ab639223c1ee5295e6fa23bf44d",
+    "parent": "6d85ef2261eaf0ba46a334a8848e1afd816fbaa2",
+    "q": "wait for in-flight op before reporting write error",
+    "files": [
+     "tokio/src/fs/file.rs",
+     "tokio/src/fs/file/tests.rs"
+    ]
+   },
+   {
+    "sha": "6d85ef2261eaf0ba46a334a8848e1afd816fbaa2",
+    "parent": "02c8db8ee59df2f4b45f6562f1bf77b9c7c3a57b",
+    "q": "wake driver after manual clock changes",
+    "files": [
+     "tokio/src/time/clock.rs"
+    ]
+   },
+   {
+    "sha": "02c8db8ee59df2f4b45f6562f1bf77b9c7c3a57b",
+    "parent": "da310880c3b51876534d7714e5182728fd22a1d7",
+    "q": "reset BufWriter seek_state on flush or pre-seek error",
+    "files": [
+     "tokio/src/io/util/buf_writer.rs"
+    ]
+   },
+   {
+    "sha": "da310880c3b51876534d7714e5182728fd22a1d7",
+    "parent": "730c59dfaa9b9c4114192485f69aacd3dff120c7",
+    "q": "treat ERROR_COMMITMENT_LIMIT as temporary",
+    "files": [
+     "tokio/src/runtime/blocking/pool.rs"
+    ]
+   },
+   {
+    "sha": "730c59dfaa9b9c4114192485f69aacd3dff120c7",
+    "parent": "e4a0871fe434c1b57f020f942e56d476b613b549",
+    "q": "wait for in-flight operations in `File::set_permissions`",
+    "files": [
+     "tokio/src/fs/file.rs",
+     "tokio/src/fs/file/tests.rs"
+    ]
+   },
+   {
+    "sha": "e4a0871fe434c1b57f020f942e56d476b613b549",
+    "parent": "1f8d97c74d7f0d86201b804ee7dc39a5a53cce2e",
+    "q": "drop oneshot sender waker on send or drop",
+    "files": [
+     "tokio/src/sync/oneshot.rs"
+    ]
+   },
+   {
+    "sha": "7f8f1b08f8804a3ebc0b237f8cbf1ecb6bb8db01",
+    "parent": "acee7320aab8c8c1a359dd3eb1b87d17b0e8d03a",
+    "q": "wake deferred tasks on unwind instead of storing them",
+    "files": [
+     "tokio/src/runtime/scheduler/current_thread/mod.rs",
+     "tokio/src/runtime/scheduler/defer.rs"
+    ]
+   },
+   {
+    "sha": "acee7320aab8c8c1a359dd3eb1b87d17b0e8d03a",
+    "parent": "74503254025eff290b41596b725deeb808bbea95",
+    "q": "preserve deferred wakes when a current-thread poll hook panics",
+    "files": [
+     "tokio/src/runtime/scheduler/current_thread/mod.rs",
+     "tokio/src/runtime/scheduler/defer.rs"
+    ]
+   },
+   {
+    "sha": "74503254025eff290b41596b725deeb808bbea95",
+    "parent": "c0187b1b035d88c25f42d1fc3e60011791ad8196",
+    "q": "cancel the timeout when draining a chunk's remainder",
+    "files": [
+     "tokio-stream/src/stream_ext/chunks_timeout.rs"
+    ]
+   },
+   {
+    "sha": "c0187b1b035d88c25f42d1fc3e60011791ad8196",
+    "parent": "4b7a8b5669f5c57cf23b28bbe0407266e5a1a619",
+    "q": "fix spawn location in JoinQueue FromIterator",
+    "files": [
+     "tokio-util/src/task/join_queue.rs"
+    ]
+   },
+   {
+    "sha": "d92e3356a282933fa498d096f0f4cd15f2fe8185",
+    "parent": "8c208b1a2bd9bb811ac89419a44b5aedeb556941",
+    "q": "wake parked worker for injected tasks",
+    "files": [
+     "tokio/src/runtime/scheduler/multi_thread/idle.rs",
+     "tokio/src/runtime/scheduler/multi_thread/worker.rs"
+    ]
+   },
+   {
+    "sha": "d4bd70649617552125439d94ed04304624f75d78",
+    "parent": "65c329b2eee0eb62dec4754749f0f9cf30e5874b",
+    "q": "keep current_thread driver when a waker panics during park",
+    "files": [
+     "tokio/src/runtime/scheduler/current_thread/mod.rs"
+    ]
+   },
+   {
+    "sha": "d2b2f246823447406e1cf0cc37658ac618a5af70",
+    "parent": "b1ad42971fd0ea99fbb189127131d7a38d7dd0d5",
+    "q": "clear finished compat seek before retry",
+    "files": [
+     "tokio-util/src/compat.rs"
+    ]
+   },
+   {
+    "sha": "65c329b2eee0eb62dec4754749f0f9cf30e5874b",
+    "parent": "9350ba3213cdb066b88c9327cd116da84c4f761e",
+    "q": "handle panicking `LocalSet` waker in `wake_by_val`",
+    "files": [
+     "tokio/src/runtime/task/harness.rs",
+     "tokio/src/runtime/task/mod.rs",
+     "tokio/src/task/local.rs"
+    ]
+   },
+   {
+    "sha": "9350ba3213cdb066b88c9327cd116da84c4f761e",
+    "parent": "82e70af0bf9c6cf5012461e9ac0dfcba179435d9",
+    "q": "handle panicking join wakers in task harness",
+    "files": [
+     "tokio/src/runtime/task/harness.rs"
+    ]
+   },
+   {
+    "sha": "82e70af0bf9c6cf5012461e9ac0dfcba179435d9",
+    "parent": "6ab2c2f6a6c4aecc5d23cc2a3d5b23203373ff33",
+    "q": "keep JOIN_WAKER consistent when replacing waker panics",
+    "files": [
+     "tokio/src/runtime/task/core.rs",
+     "tokio/src/runtime/task/harness.rs"
+    ]
+   },
+   {
+    "sha": "6ab2c2f6a6c4aecc5d23cc2a3d5b23203373ff33",
+    "parent": "9ed48b81aeeb5d3b46e77f9643f467917b1e3c57",
+    "q": "abort if dropping a caught panic payload panics",
+    "files": [
+     "tokio/src/runtime/task/harness.rs"
+    ]
+   }
+  ]
+ },
+ "vue": {
+  "url": "https://github.com/vuejs/core",
+  "changes": [
+   {
+    "sha": "1d11d9d02fc16658559e7ca2a625008ea1fca241",
+    "parent": "45fd83cec7eaa4462109f57e2055844c58fe79a7",
+    "q": "reserve branch position during out-in leave",
+    "files": [
+     "packages/runtime-core/src/componentRenderUtils.ts",
+     "packages/runtime-core/src/components/Suspense.ts",
+     "packages/runtime-core/src/renderer.ts"
+    ]
+   },
+   {
+    "sha": "d468c190e70e03ed1ecf8b29b575c5865d2cabde",
+    "parent": "c1031d139e39c0fded91ce4a8bb71c7d2b07c5ae",
+    "q": "preserve initial readonly/shallow value in ref",
+    "files": [
+     "packages/reactivity/src/ref.ts"
+    ]
+   },
+   {
+    "sha": "c1031d139e39c0fded91ce4a8bb71c7d2b07c5ae",
+    "parent": "e7d86d131fd87117e97d25c7c161cd655c2b36b0",
+    "q": "avoid false class mismatch with transition appear",
+    "files": [
+     "packages/runtime-core/src/hydration.ts"
+    ]
+   },
+   {
+    "sha": "e7d86d131fd87117e97d25c7c161cd655c2b36b0",
+    "parent": "1dbc2e61ca19890d06ff4574c4ab40708b314497",
+    "q": "fire handlers attached in the same ms as the dispatch",
+    "files": [
+     "packages/runtime-dom/src/modules/events.ts"
+    ]
+   },
+   {
+    "sha": "1dbc2e61ca19890d06ff4574c4ab40708b314497",
+    "parent": "f1ce0c1bb9e8bfcaad928912fbad894ab8a59796",
+    "q": "forward next arguments to custom array iterators",
+    "files": [
+     "packages/reactivity/src/arrayInstrumentations.ts"
+    ]
+   },
+   {
+    "sha": "f1ce0c1bb9e8bfcaad928912fbad894ab8a59796",
+    "parent": "62bc817079842378525f81734604ec765c59ae12",
+    "q": "collapse redundant line-lookup segments in mapLines",
+    "files": [
+     "packages/compiler-sfc/src/sourceMap.ts"
+    ]
+   },
+   {
+    "sha": "62bc817079842378525f81734604ec765c59ae12",
+    "parent": "4a6ea6b233ea932889247f0c38975db4142aac4f",
+    "q": "avoid per-character string concatenation in generateSourceMap and condense",
+    "files": [
+     "packages/compiler-core/src/parser.ts",
+     "packages/compiler-sfc/src/sourceMap.ts"
+    ]
+   },
+   {
+    "sha": "4a6ea6b233ea932889247f0c38975db4142aac4f",
+    "parent": "90b3b336809cf92901e787140687fa1d7186d118",
+    "q": "defer displayRE test in patchStyle until v-show is present",
+    "files": [
+     "packages/runtime-dom/src/modules/style.ts"
+    ]
+   },
+   {
+    "sha": "90b3b336809cf92901e787140687fa1d7186d118",
+    "parent": "71a7c6ee29dee9e6d83bccb9bf225ccc4c5512cb",
+    "q": "avoid redundant regexes and splits in parseStringStyle and stringifyStyle",
+    "files": [
+     "packages/shared/src/normalizeProp.ts"
+    ]
+   },
+   {
+    "sha": "71a7c6ee29dee9e6d83bccb9bf225ccc4c5512cb",
+    "parent": "54e0dd633b957f8008bf83671728b00f39a26f73",
+    "q": "skip parentNode/nextSibling when a component root patches in place",
+    "files": [
+     "packages/runtime-core/src/renderer.ts"
+    ]
+   },
+   {
+    "sha": "54e0dd633b957f8008bf83671728b00f39a26f73",
+    "parent": "30c0f8b386a6733a57eccaa08596bdb5ac5c4897",
+    "q": "pause tracking when running watcher cleanups",
+    "files": [
+     "packages/reactivity/src/watch.ts"
+    ]
+   },
+   {
+    "sha": "30c0f8b386a6733a57eccaa08596bdb5ac5c4897",
+    "parent": "79fb253e7fc416c8d38f2473cec57aa9527a74df",
+    "q": "keep function body variables out of parameter defaults in props destructure",
+    "files": [
+     "packages/compiler-sfc/src/script/definePropsDestructure.ts"
+    ]
+   },
+   {
+    "sha": "79fb253e7fc416c8d38f2473cec57aa9527a74df",
+    "parent": "2f58b13776679d67f1de87f45e148d72ea73ef9e",
+    "q": "keep loop body variables out of the loop header in props destructure",
+    "files": [
+     "packages/compiler-sfc/src/script/definePropsDestructure.ts"
+    ]
+   },
+   {
+    "sha": "2f58b13776679d67f1de87f45e148d72ea73ef9e",
+    "parent": "20e2eef27b04b2a2195c8cadffd3f7b00631512d",
+    "q": "use indexOf to find newlines in advancePositionWithMutation",
+    "files": [
+     "packages/compiler-core/src/utils.ts"
+    ]
+   },
+   {
+    "sha": "b5448f0c6a6deac5307b09e012aeb035f277004f",
+    "parent": "b63c143b2cb1ebd16dec85aecd14e7a55a9d75b2",
+    "q": "disable v-memo on v-for in ssr vdom fallback branch",
+    "files": [
+     "packages/compiler-core/src/transforms/vFor.ts"
+    ]
+   },
+   {
+    "sha": "b63c143b2cb1ebd16dec85aecd14e7a55a9d75b2",
+    "parent": "aa89ef1e779282c964e5e58245a6747da9a5d304",
+    "q": "avoid false warning for component with Suspense root",
+    "files": [
+     "packages/runtime-core/src/componentRenderUtils.ts"
+    ]
+   },
+   {
+    "sha": "aa89ef1e779282c964e5e58245a6747da9a5d304",
+    "parent": "cb2be66e95121a26a3ed27eda0810cd397b95ac5",
+    "q": "avoid redundant flag and receiver lookups in proxy hot paths",
+    "files": [
+     "packages/reactivity/src/baseHandlers.ts",
+     "packages/reactivity/src/reactive.ts"
+    ]
+   },
+   {
+    "sha": "cb2be66e95121a26a3ed27eda0810cd397b95ac5",
+    "parent": "234a19164275a60475d27217b86362df207c93ee",
+    "q": "binary-search instance pre jobs in flushPreFlushCbs",
+    "files": [
+     "packages/runtime-core/src/scheduler.ts"
+    ]
+   },
+   {
+    "sha": "234a19164275a60475d27217b86362df207c93ee",
+    "parent": "0df02bee6a59f5bd64d28a7f76e69abbb76fa24c",
+    "q": "skip reactive proxy writes for unchanged props in updateProps",
+    "files": [
+     "packages/runtime-core/src/componentProps.ts"
+    ]
+   },
+   {
+    "sha": "0df02bee6a59f5bd64d28a7f76e69abbb76fa24c",
+    "parent": "1854f767356f9787d49e0f4dee04376ea8c9fa27",
+    "q": "avoid cloning style objects without CSS vars in ssrResetCssVars",
+    "files": [
+     "packages/server-renderer/src/helpers/ssrRenderAttrs.ts"
+    ]
+   },
+   {
+    "sha": "1854f767356f9787d49e0f4dee04376ea8c9fa27",
+    "parent": "13251c7408d9fb703eff81198e2e5176fdf2785a",
+    "q": "avoid temporary array allocation when merging class in mergeProps",
+    "files": [
+     "packages/runtime-core/src/vnode.ts"
+    ]
+   },
+   {
+    "sha": "13251c7408d9fb703eff81198e2e5176fdf2785a",
+    "parent": "90e1928d3c27f59d9b0eea5719ef9f0ac6c96a05",
+    "q": "skip adjacent teleports when locating patch anchor",
+    "files": [
+     "packages/runtime-core/src/components/Teleport.ts",
+     "packages/runtime-core/src/renderer.ts"
+    ]
+   },
+   {
+    "sha": "90e1928d3c27f59d9b0eea5719ef9f0ac6c96a05",
+    "parent": "ff3fca47ec364d2b381a9f0c4bc3cef95bdf08f9",
+    "q": "handle teleport without children",
+    "files": [
+     "packages/runtime-core/src/components/Teleport.ts"
+    ]
+   },
+   {
+    "sha": "ff3fca47ec364d2b381a9f0c4bc3cef95bdf08f9",
+    "parent": "b5a60898ab29285d9033cafefc8adc1ff245e77f",
+    "q": "handle teleport vnode without children",
+    "files": [
+     "packages/server-renderer/src/render.ts"
+    ]
+   },
+   {
+    "sha": "b5a60898ab29285d9033cafefc8adc1ff245e77f",
+    "parent": "436a48c8be72ea361df1126525dfb09e9a01efa4",
+    "q": "render the next element when out-in switches a v-show child",
+    "files": [
+     "packages/runtime-core/src/renderer.ts"
+    ]
+   },
+   {
+    "sha": "436a48c8be72ea361df1126525dfb09e9a01efa4",
+    "parent": "b39af27ee1fd2629403ef78f20aa7915c30e9435",
+    "q": "apply select values and track reactive styles",
+    "files": [
+     "packages/runtime-core/src/hydration.ts"
+    ]
+   },
+   {
+    "sha": "3acb845b3bddd793ada6f643f24ce22730e7287f",
+    "parent": "88c2c4e25e0f55dae020f55d410bae430c2b8d4a",
+    "q": "handle effect stopped during its own run",
+    "files": [
+     "packages/reactivity/src/effect.ts"
+    ]
+   },
+   {
+    "sha": "88c2c4e25e0f55dae020f55d410bae430c2b8d4a",
+    "parent": "3236018d69bc3daf337c70a02470af20f2f9d4d6",
+    "q": "resolve type imports with TypeScript 7.1",
+    "files": [
+     "packages/compiler-sfc/src/compileScript.ts",
+     "packages/compiler-sfc/src/script/resolveType.ts",
+     "packages/vue/compiler-sfc/register-ts.js"
+    ]
+   },
+   {
+    "sha": "3236018d69bc3daf337c70a02470af20f2f9d4d6",
+    "parent": "91eb69321f4477df46b605196b98c3dec0c0ff74",
+    "q": "keep parentStack balanced on skipped TS nodes",
+    "files": [
+     "packages/compiler-core/src/babelUtils.ts",
+     "packages/compiler-sfc/src/script/definePropsDestructure.ts"
+    ]
+   },
+   {
+    "sha": "91eb69321f4477df46b605196b98c3dec0c0ff74",
+    "parent": "5392b9abdbdf8eb1af65923e2aa2424957c2af48",
+    "q": "re-parse transformed template ast on cache hit",
+    "files": [
+     "packages/compiler-sfc/src/parse.ts"
+    ]
+   },
+   {
+    "sha": "5392b9abdbdf8eb1af65923e2aa2424957c2af48",
+    "parent": "e5f55aeaa4fd0de1cce2e21c5b2e14d8f652091c",
+    "q": "iterate raw array in ssrRenderList",
+    "files": [
+     "packages/server-renderer/src/helpers/ssrRenderList.ts"
+    ]
+   },
+   {
+    "sha": "e5f55aeaa4fd0de1cce2e21c5b2e14d8f652091c",
+    "parent": "024f7cc62be0df9500a80f1411b08d1da68c21ca",
+    "q": "preserve spread keys when jsxDEV receives an undefined key",
+    "files": [
+     "packages/vue/jsx-runtime/index.js"
+    ]
+   },
+   {
+    "sha": "024f7cc62be0df9500a80f1411b08d1da68c21ca",
+    "parent": "9b8f00e6426ae8fd8f051d1bd5cba5fb5336e8ba",
+    "q": "flatten single-string sync child buffers in createBuffer",
+    "files": [
+     "packages/server-renderer/src/render.ts"
+    ]
+   },
+   {
+    "sha": "9b8f00e6426ae8fd8f051d1bd5cba5fb5336e8ba",
+    "parent": "a4353fad323614bb6f67bdc06bc9640ae1b1eade",
+    "q": "avoid trailing space concatenation and trim slicing in normalizeClass",
+    "files": [
+     "packages/shared/src/normalizeProp.ts"
+    ]
+   },
+   {
+    "sha": "a4353fad323614bb6f67bdc06bc9640ae1b1eade",
+    "parent": "06458802e5424d133c5e162311060cfb85d65ad5",
+    "q": "avoid unnecessary el.tagName reads and regex in style/prop patching",
+    "files": [
+     "packages/runtime-dom/src/modules/props.ts",
+     "packages/runtime-dom/src/modules/style.ts",
+     "packages/runtime-dom/src/patchProp.ts"
+    ]
+   },
+   {
+    "sha": "06458802e5424d133c5e162311060cfb85d65ad5",
+    "parent": "f5c50891cedd82e4c1092addbb5f7e53a7145469",
+    "q": "guard isMap check in trigger behind dep lookup",
+    "files": [
+     "packages/reactivity/src/dep.ts"
+    ]
+   },
+   {
+    "sha": "f5c50891cedd82e4c1092addbb5f7e53a7145469",
+    "parent": "82ff518935300ae62411c7c9e89ebb648ee3b61f",
+    "q": "fast-path vnode ref normalization and align cloneVNode shape",
+    "files": [
+     "packages/runtime-core/src/vnode.ts"
+    ]
+   },
+   {
+    "sha": "82ff518935300ae62411c7c9e89ebb648ee3b61f",
+    "parent": "132459294e814399d3e9e9f8f0fb8cc5bd30a4e2",
+    "q": "support hasOwnProperty on null-prototype objects",
+    "files": [
+     "packages/reactivity/src/baseHandlers.ts"
+    ]
+   },
+   {
+    "sha": "ea9e52cae8bf2cff3ea2c0163df772100d487ecd",
+    "parent": "f6d7e14af7f5c581dff512dc510a6b3be4de25fa",
+    "q": "add aria-description to AriaAttributes.",
+    "files": [
+     "packages-private/dts-test/tsx.test-d.tsx",
+     "packages/runtime-dom/src/jsx.ts"
+    ]
+   },
+   {
+    "sha": "c4718f17f1b168317f326c916419ca26696ffced",
+    "parent": "b1b5fc9b9b53c2e53c9da1867363bb21c9a9a951",
+    "q": "add webkitdirectory to InputHTMLAttributes",
+    "files": [
+     "packages-private/dts-test/tsx.test-d.tsx",
+     "packages/runtime-dom/src/jsx.ts"
+    ]
+   },
+   {
+    "sha": "b1b5fc9b9b53c2e53c9da1867363bb21c9a9a951",
+    "parent": "66fe123e2cf87e5e9ee752e0d90af2494ca3048c",
+    "q": "fast-path primitives and non-trackable keys",
+    "files": [
+     "packages/reactivity/src/baseHandlers.ts",
+     "packages/reactivity/src/reactive.ts",
+     "packages/reactivity/src/ref.ts"
+    ]
+   },
+   {
+    "sha": "55482292bab0cdc8c30856e6bb8869b441e93a26",
+    "parent": "ede97e29f65bf635c08136a35b2b36d0eb6eb23e",
+    "q": "avoid destructuring directive tuples to work around a Safari JIT bug",
+    "files": [
+     "packages/runtime-core/src/directives.ts"
+    ]
+   },
+   {
+    "sha": "ede97e29f65bf635c08136a35b2b36d0eb6eb23e",
+    "parent": "741da943ba51ef4757c40e2cd962e5bdea8fda95",
+    "q": "drop the leaving branch's out-in afterLeave once it runs",
+    "files": [
+     "packages/runtime-core/src/components/Suspense.ts"
+    ]
+   },
+   {
+    "sha": "741da943ba51ef4757c40e2cd962e5bdea8fda95",
+    "parent": "0021d1b99d6367e58d96fec0e77ce76ee6cca58f",
+    "q": "polyfill dependencies outside the project root",
+    "files": [
+     "rollup.config.js"
+    ]
+   },
+   {
+    "sha": "0021d1b99d6367e58d96fec0e77ce76ee6cca58f",
+    "parent": "c38f697f17840716c2ce6cdaba26ed7853b1c1e3",
+    "q": "skip fragment mismatch error under data-allow-mismatch",
+    "files": [
+     "packages/runtime-core/src/hydration.ts"
+    ]
+   },
+   {
+    "sha": "c38f697f17840716c2ce6cdaba26ed7853b1c1e3",
+    "parent": "374a046fd4445af9ab3a7d573f951344c5b84ac9",
+    "q": "keep the colon before a directive argument in v-pre",
+    "files": [
+     "packages/compiler-core/src/parser.ts"
+    ]
+   },
+   {
+    "sha": "374a046fd4445af9ab3a7d573f951344c5b84ac9",
+    "parent": "2fec7d53e6075b00df500c54a60373a27c11cab9",
+    "q": "track cloned component vnodes whose source is outside the current block",
+    "files": [
+     "packages/runtime-core/src/vnode.ts"
+    ]
+   },
+   {
+    "sha": "2fec7d53e6075b00df500c54a60373a27c11cab9",
+    "parent": "a403872bf2ca80e0ba82bc61f48f6289118b841f",
+    "q": "don't leak listeners into $props in PROPS updates (fix",
+    "files": [
+     "packages/runtime-core/src/componentProps.ts"
+    ]
+   },
+   {
+    "sha": "a403872bf2ca80e0ba82bc61f48f6289118b841f",
+    "parent": "bfec01b9a410cddb25ad02d61b26b6c1364edd4f",
+    "q": "clone cached vnodes when hydrating optimized children",
+    "files": [
+     "packages/runtime-core/src/hydration.ts"
+    ]
+   },
+   {
+    "sha": "bfec01b9a410cddb25ad02d61b26b6c1364edd4f",
+    "parent": "597cc5461a1fe6156e97a5ec178d8419246516d4",
+    "q": "move stringified static content with its keyed fragment",
+    "files": [
+     "packages/runtime-core/src/renderer.ts"
+    ]
+   },
+   {
+    "sha": "597cc5461a1fe6156e97a5ec178d8419246516d4",
+    "parent": "fc6940a2c4ec009d686bc8757fa6829915d02a31",
+    "q": "mark cached single space text vnodes as cached",
+    "files": [
+     "packages/compiler-core/src/transforms/cacheStatic.ts"
+    ]
+   },
+   {
+    "sha": "fc6940a2c4ec009d686bc8757fa6829915d02a31",
+    "parent": "d2a06f56356326e10171d6b8cd7aba4b08a2fbce",
+    "q": "scope the scheduler flush during hydration",
+    "files": [
+     "packages/runtime-core/src/hydration.ts"
+    ]
+   },
+   {
+    "sha": "d2a06f56356326e10171d6b8cd7aba4b08a2fbce",
+    "parent": "a077f3af44400f1146085215011c2bf2a2bc6c7e",
+    "q": "guard any RawBindings on public instance",
+    "files": [
+     "packages-private/dts-test/defineComponent.test-d.tsx",
+     "packages/runtime-core/src/componentPublicInstance.ts"
+    ]
+   },
+   {
+    "sha": "a077f3af44400f1146085215011c2bf2a2bc6c7e",
+    "parent": "13c67bd85bc1c8205a7c03ac4f2d25d226326596",
+    "q": "avoid caching parent and propsData in optionsCache (fix",
+    "files": [
+     "packages/runtime-core/src/compat/props.ts",
+     "packages/runtime-core/src/componentOptions.ts"
+    ]
+   },
+   {
+    "sha": "836af0e536da43b1ba093a99c99c54674830e970",
+    "parent": "5cef53d1a8de26cde91e4d2ee0ac26104875679e",
+    "q": "skip re-assigning unchanged innerHTML / textContent",
+    "files": [
+     "packages/runtime-core/src/hydration.ts"
+    ]
+   },
+   {
+    "sha": "9d46f01312586067436db4344279d54e02fc1356",
+    "parent": "ad81e5497830228a152df858a5b0516a2e7fc42b",
+    "q": "don't warn when the default slot is a null dynamic component",
+    "files": [
+     "packages/runtime-core/src/components/Suspense.ts"
+    ]
+   },
+   {
+    "sha": "ad81e5497830228a152df858a5b0516a2e7fc42b",
+    "parent": "ce70d74e973e9a0e48af3d828955d592a0dfb979",
+    "q": "hoist lowercase tag name out of close-tag stack scan",
+    "files": [
+     "packages/compiler-core/src/parser.ts"
+    ]
+   },
+   {
+    "sha": "ce70d74e973e9a0e48af3d828955d592a0dfb979",
+    "parent": "4d464dc86a2861b6bc2aff36c3a5850ccb2d3f7c",
+    "q": "restore v-show display after hydration",
+    "files": [
+     "packages/runtime-dom/src/directives/vShow.ts"
+    ]
+   },
+   {
+    "sha": "3b4f1e07ab0257e1d8125ff345a8181059487f2e",
+    "parent": "afa671c4a9d512c3afbd3401ce48e1a624dbadf7",
+    "q": "skip factory for destructured function defaults of union-typed props",
+    "files": [
+     "packages/compiler-sfc/src/script/defineProps.ts"
+    ]
+   },
+   {
+    "sha": "afa671c4a9d512c3afbd3401ce48e1a624dbadf7",
+    "parent": "1f38f8c620f51c0f275f08dee1c8c13f92a4bb47",
+    "q": "only reset the current child's flags when pruning its own key",
+    "files": [
+     "packages/runtime-core/src/components/KeepAlive.ts"
+    ]
+   }
+  ]
+ }
+}

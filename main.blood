@@ -66,7 +66,8 @@ priv fn ranked(files: Vec<Source>, g: Graph) -> Vec<u64> {
         let own = if is_aside(files[i].path) { 0.0 } else { 1.0 }
         let close = g.near.len() > 0 && g.near[i] > 0.0
         let score = if close { g.near[i] + g.rank[i] * 0.000_001 } else { own + g.rank[i] - 2.0 }
-        if files[i].defs.len() > 0 { order.push(Pick { at: i, score }) }
+        // A file without definitions is only worth a line when the task is about it.
+        if files[i].defs.len() > 0 || close { order.push(Pick { at: i, score }) }
     }
     order.sort_by(by_score)
     [p.at for p in order]
@@ -128,25 +129,52 @@ priv fn caveat(files: Vec<Source>) -> str {
     if names.len() == 0 { "" } else { "# Approximate, by files: ${std.text.join(names, ", ")}.\n" }
 }
 
-/// The map, best-ranked files first, cut near `tokens`.
+/// The map, best-ranked files first, cut near `tokens`. With a task and a limit, the header counts too.
 pub fn render(files: Vec<Source>, g: Graph, tokens: u64, color: bool) -> str {
     let out = std.bytes.Bytes.new()
     let shown: u64 = 0
-    let size: u64 = 0
+    let order = ranked(files, g)
+    let task = g.want.len() > 0
+    let found = g.near.any { x => x > 0.0 }
+    let how = if found { "closest to the task first" } else if task { "most used first (none match the task)" } else { "most used first" }
+    let note = caveat(files)
+    // The count in the header is not known yet, so room is kept for the largest one.
+    let size: u64 = if task { header(files.len(), files.len(), how, note).len() } else { 0 }
+    let detail = if task { tokens - tokens / 4 } else { tokens }
     let peak: u64 = 1
     for n in g.users { peak = std.num.max(peak, n) }
-    for at in ranked(files, g) {
+    for at in order {
         let part = block(files, g, at)
-        if tokens > 0 && shown > 0 && (size + part.len()) / 4 > tokens { break }
+        // The first file may use all the tokens. Without a task it is shown in any case.
+        let limit = if shown == 0 { tokens } else { detail }
+        if tokens > 0 && (shown > 0 || task) && (size + part.len()) / 4 > limit { break }
         size += part.len()
         out.push_str(if color { colored(files, g, at, peak) } else { part })
         shown += 1
     }
-    let found = g.near.any { x => x > 0.0 }
-    let how = if found { "closest to the task first" } else if g.want.len() > 0 { "most used first (none match the task)" } else { "most used first" }
-    let count = "$shown of ${files.len()} source files, $how"
-    let top = if color { banner("$count\n${caveat(files)}") } else { "# $count. Numbers are lines.\n${caveat(files)}" }
+    if task && shown < order.len() { also(files, order, shown, size, tokens, color, mut out) }
+    let top = if color { banner("$shown of ${files.len()} source files, $how\n$note") } else { header(shown, files.len(), how, note) }
     "$top${out.to_str() ?? ""}"
+}
+
+priv fn header(shown: u64, total: u64, how: str, note: str) -> str {
+    "# $shown of $total source files, $how. Numbers are lines.\n$note"
+}
+
+/// Names the next files by path, one a line, while they fit in what is left of `tokens`. 0 is no limit.
+priv fn also(files: Vec<Source>, order: Vec<u64>, from: u64, used: u64, tokens: u64, color: bool, mut out: std.bytes.Bytes) {
+    let title = "# More files, by path only:\n"
+    let size = used + title.len()
+    let first = true
+    for k in from..order.len() {
+        let path = files[order[k]].path
+        size += path.len() + 1
+        if tokens > 0 && size / 4 > tokens { break }
+        if first { out.push_str(paint(color, GRAY, title)) }
+        first = false
+        out.push_str(paint(color, RED, path))
+        out.push_str("\n")
+    }
 }
 
 /// For a folder without any definition: its files, so that the map is never empty.
